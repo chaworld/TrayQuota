@@ -28,6 +28,8 @@ public partial class App : Application
         };
         _host = new AppHost(demo);
         _host.Panel.StaysOpen = e.Args.Contains("--stay");
+        if (demo && Enum.TryParse<Core.Storage.ThemeSetting>(e.Args.FirstOrDefault(a => a.StartsWith("--theme="))?[8..], true, out var theme))
+            _host.Settings.Update(s => s with { Theme = theme });
         var screen = e.Args.FirstOrDefault(a => a.StartsWith("--screen="))?[9..];
         if (e.Args.FirstOrDefault(a => a.StartsWith("--tab="))?[6..] == "all") _host.Panel.ShowTab(Core.Storage.DefaultTab.AllUsage);
         if (Enum.TryParse<UI.Screen>(screen, true, out var s)) _host.Panel.ShowScreen(s);
