@@ -19,7 +19,8 @@ public sealed class ClaudeLogin(IHttp http) : IProviderLogin
 
     public async Task<LoginResult> LoginAsync(ILoginUi ui, CancellationToken ct)
     {
-        var pkce = PkcePair.Create();
+        // claude.ai rejects the approval ("Invalid request format") unless state looks like upstream's UUID.
+        var pkce = PkcePair.Create() with { State = Guid.NewGuid().ToString().ToUpperInvariant() };
         using var server = LoopbackServer.Start();
         var code = await OAuthKit.AuthorizeInBrowserAsync(ui, AuthorizeUrl, ClientId, Scopes, pkce, server,
             [new("code", "true")], ct).ConfigureAwait(false);
