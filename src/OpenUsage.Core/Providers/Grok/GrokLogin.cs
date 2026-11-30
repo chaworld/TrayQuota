@@ -1,0 +1,10 @@
+using OpenUsage.Core.Net;
+
+namespace OpenUsage.Core.Providers.Grok;
+
+// STUB: replaced by the port of the upstream Grok sign-in.
+public sealed class GrokLogin(IHttp http) : IProviderLogin
+{
+    private readonly IHttp _http = http;
+    public Task<LoginResult> LoginAsync(ILoginUi ui, CancellationToken ct) => throw new NotImplementedException();
+}

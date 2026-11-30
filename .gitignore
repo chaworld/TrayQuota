@@ -1,0 +1,6 @@
+_upstream/
+bin/
+obj/
+*.user
+.vs/
+artifacts/
