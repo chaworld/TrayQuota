@@ -127,14 +127,14 @@ public sealed record MetricRow
 
     public string? PaceTooltip(DateTimeOffset now)
     {
-        if (MeterState(now) == Dashboard.MeterState.Spent) return "Limit reached";
+        if (MeterState(now) == Dashboard.MeterState.Spent) return Formatters.L("Limit reached", "已達上限");
         if (PaceOf(now) is not { } p) return null;
         int Pct(double s) => (int)Math.Round(s * 100);
         return p.Status switch
         {
-            PaceStatus.Ahead => $"~{Pct(1 - p.ProjectedFraction)}% left at reset",
-            PaceStatus.OnTrack => $"~{Pct(p.ProjectedFraction)}% used at reset",
-            _ => $"~{Math.Max(1, Pct(p.ProjectedFraction - 1))}% over limit at reset",
+            PaceStatus.Ahead => Formatters.L($"~{Pct(1 - p.ProjectedFraction)}% left at reset", $"重置時約剩 {Pct(1 - p.ProjectedFraction)}%"),
+            PaceStatus.OnTrack => Formatters.L($"~{Pct(p.ProjectedFraction)}% used at reset", $"重置時約用掉 {Pct(p.ProjectedFraction)}%"),
+            _ => Formatters.L($"~{Math.Max(1, Pct(p.ProjectedFraction - 1))}% over limit at reset", $"重置前約超出上限 {Math.Max(1, Pct(p.ProjectedFraction - 1))}%"),
         };
     }
 
@@ -161,7 +161,7 @@ public sealed record MetricRow
         get
         {
             if (!HasData) return "—";
-            if (BadgeText != null) return BadgeText;
+            if (BadgeText != null) return Formatters.Text(BadgeText);
             if (Values.Count > 0) return Formatters.Number(Values[0].Number, Values[0].Kind, row: true, Values[0].CurrencyCode);
             return Formatters.Number(DisplayedValue, Kind, row: true, CurrencyCode) + (CountSuffix is { Length: > 0 } s ? " " + s.Trim() : "");
         }
@@ -172,23 +172,23 @@ public sealed record MetricRow
     {
         get
         {
-            if (!HasData) return "No data";
-            if (BadgeText != null) return BadgeText;
+            if (!HasData) return Formatters.L("No data", "沒有資料");
+            if (BadgeText != null) return Formatters.Text(BadgeText);
             if (Descriptor.IsResetCount)
             {
                 var n = (int)Math.Floor(Values.FirstOrDefault()?.Number ?? 0);
-                return n == 1 ? "1 available" : $"{n} available";
+                return Formatters.L(n == 1 ? "1 available" : $"{n} available", $"可用 {n} 次");
             }
             if (!IsBounded)
             {
                 if (Values.Count == 0) return ValueText;
                 var hasDollars = Values.Any(v => v.Kind == MetricKind.Dollars);
                 return string.Join(" · ", Values.Where(v => !hasDollars || v.Label != "credits")
-                    .Select(v => Formatters.Number(v.Number, v.Kind, row: true, v.CurrencyCode) + (string.IsNullOrEmpty(v.Label) ? "" : " " + v.Label)));
+                    .Select(v => Formatters.Number(v.Number, v.Kind, row: true, v.CurrencyCode) + (string.IsNullOrEmpty(v.Label) ? "" : " " + Formatters.Text(v.Label))));
             }
-            if (Kind == MetricKind.Percent) return $"{ValueText} {(DisplayMode == DisplayMode.Remaining ? "left" : "used")}";
+            if (Kind == MetricKind.Percent) return Formatters.L($"{ValueText} {(DisplayMode == DisplayMode.Remaining ? "left" : "used")}", $"{(DisplayMode == DisplayMode.Remaining ? "剩餘" : "已用")} {ValueText}");
             var limitText = Formatters.Number(Limit!.Value, Kind, row: true, CurrencyCode);
-            return DisplayMode == DisplayMode.Remaining ? $"{ValueText} left" : $"{ValueText} / {limitText}";
+            return DisplayMode == DisplayMode.Remaining ? Formatters.L($"{ValueText} left", $"剩餘 {ValueText}") : $"{ValueText} / {limitText}";
         }
     }
 
@@ -198,7 +198,7 @@ public sealed record MetricRow
         get
         {
             if (!HasData) return "—";
-            if (BadgeText != null) return BadgeText;
+            if (BadgeText != null) return Formatters.Text(BadgeText);
             if (Values.Count > 0) return Formatters.Number(Values[0].Number, Values[0].Kind, row: false, Values[0].CurrencyCode);
             if (Kind == MetricKind.Percent && Limit is > 0) return Formatters.Number(DisplayedValue / Limit.Value * 100, MetricKind.Percent, row: false);
             return Formatters.Number(DisplayedValue, Kind, row: false, CurrencyCode);
@@ -211,7 +211,7 @@ public sealed record MetricRow
     public string? ResetText(DateTimeOffset now)
     {
         if (!HasData || ResetsAt is not { } r) return null;
-        if (r <= now) return Formatters.Imminent;
+        if (r <= now) return Formatters.L(Formatters.Imminent, "即將");
         return ResetDisplay == ResetDisplay.Relative ? Formatters.Duration(now, r) : Formatters.CompactClock(r, now);
     }
 
@@ -281,6 +281,16 @@ public static class Formatters
     private static readonly CultureInfo En = CultureInfo.GetCultureInfo("en-US");
     public static bool? Use24Hour { get; set; } // null = system
 
+    /// Show text in Traditional Chinese (Taiwan). The app turns it on; Core tests and the CLI stay English.
+    public static bool Chinese { get; set; }
+    private static readonly CultureInfo Tw = CultureInfo.GetCultureInfo("zh-TW");
+
+    public static string L(string en, string zh) => Chinese ? zh : en;
+
+    /// A display string that is also data (titles, labels, badges, messages), translated when Chinese is on.
+    public static Func<string, string> Translate { get; set; } = s => s;
+    public static string Text(string s) => Chinese ? Translate(s) : s;
+
     public static string Number(double value, MetricKind kind, bool row, string? currencyCode = null)
     {
         switch (kind)
@@ -332,7 +342,7 @@ public static class Formatters
         var minutes = (long)Math.Round((e - monthsEnd).TotalMinutes);
         var parts = new (long N, string U)[]
         {
-            (months / 12, "y"), (months % 12, "mo"), (minutes / 1440, "d"), (minutes % 1440 / 60, "h"), (minutes % 60, "m"),
+            (months / 12, L("y", " 年")), (months % 12, L("mo", " 個月")), (minutes / 1440, L("d", " 天")), (minutes % 1440 / 60, L("h", " 小時")), (minutes % 60, L("m", " 分")),
         };
         var first = Array.FindIndex(parts, p => p.N > 0);
         if (first < 0) return null;
@@ -343,6 +353,7 @@ public static class Formatters
     {
         var local = d.ToLocalTime();
         var h24 = Use24Hour ?? !CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('t');
+        if (Chinese) return h24 ? local.ToString("HH:mm", En) : (local.Hour < 12 ? "上午 " : "下午 ") + local.ToString("h:mm", En);
         return h24 ? local.ToString("HH:mm", En) : local.ToString("h:mm tt", En);
     }
 
@@ -350,9 +361,11 @@ public static class Formatters
     {
         var days = (date.ToLocalTime().Date - now.ToLocalTime().Date).Days;
         if (days <= 0) return ShortTime(date);
-        if (days < 7) return date.ToLocalTime().ToString("ddd", En) + " " + ShortTime(date);
-        return date.ToLocalTime().ToString("MMM d", En);
+        if (days < 7) return (Chinese ? date.ToLocalTime().ToString("ddd", Tw) : date.ToLocalTime().ToString("ddd", En)) + " " + ShortTime(date);
+        return Chinese ? date.ToLocalTime().ToString("M/d", En) : date.ToLocalTime().ToString("MMM d", En);
     }
 
-    public static string DateAndTime(DateTimeOffset d) => d.ToLocalTime().ToString("MMM d", En) + " at " + ShortTime(d);
+    public static string DateAndTime(DateTimeOffset d) => Chinese
+        ? d.ToLocalTime().ToString("M/d", En) + " " + ShortTime(d)
+        : d.ToLocalTime().ToString("MMM d", En) + " at " + ShortTime(d);
 }

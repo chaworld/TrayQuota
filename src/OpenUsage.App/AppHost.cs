@@ -44,6 +44,8 @@ public sealed class AppHost : IDisposable
     {
         _ui = Dispatcher.CurrentDispatcher;
         IsDemo = demo;
+        Formatters.Chinese = true;
+        Formatters.Translate = Zh.T;
         if (demo) DemoData.Prepare();
         AppLog.FilePath = Path.Combine(AppPaths.Logs, "openusage.log");
         Accounts = new AccountStore();

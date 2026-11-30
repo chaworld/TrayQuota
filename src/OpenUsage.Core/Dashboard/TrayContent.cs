@@ -37,8 +37,8 @@ public sealed record TrayContent(IReadOnlyList<TrayItem> Items, int Overflow)
     public string Tooltip(string appName = "OpenUsage")
     {
         if (IsEmpty) return appName;
-        var lines = Items.Select(i => $"{i.Account.Kind.DisplayName()} {i.ShortLabel} {i.Value}").ToList();
-        if (Overflow > 0) lines.Add($"+{Overflow} more");
+        var lines = Items.Select(i => $"{i.Account.Kind.DisplayName()} {Formatters.Text(i.ShortLabel)} {i.Value}").ToList();
+        if (Overflow > 0) lines.Add(Formatters.L($"+{Overflow} more", $"還有 {Overflow} 項"));
         var text = string.Join("\n", lines);
         return text.Length <= 127 ? text : text[..124] + "...";
     }

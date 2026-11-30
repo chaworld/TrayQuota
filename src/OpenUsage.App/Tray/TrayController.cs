@@ -67,11 +67,11 @@ public sealed class TrayController : IDisposable
     public TrayController()
     {
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Open OpenUsage", null, (_, _) => Clicked?.Invoke());
-        menu.Items.Add("Refresh", null, (_, _) => RefreshRequested?.Invoke());
-        menu.Items.Add("Settings", null, (_, _) => SettingsRequested?.Invoke());
+        menu.Items.Add("開啟 OpenUsage", null, (_, _) => Clicked?.Invoke());
+        menu.Items.Add("重新整理", null, (_, _) => RefreshRequested?.Invoke());
+        menu.Items.Add("設定", null, (_, _) => SettingsRequested?.Invoke());
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Quit OpenUsage", null, (_, _) => QuitRequested?.Invoke());
+        menu.Items.Add("結束 OpenUsage", null, (_, _) => QuitRequested?.Invoke());
         _icon = new NotifyIcon { ContextMenuStrip = menu, Text = "OpenUsage", Visible = true };
         _icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) Clicked?.Invoke(); };
         Update(TrayContent.Empty, dark: true);

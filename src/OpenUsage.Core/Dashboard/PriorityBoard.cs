@@ -49,11 +49,11 @@ public sealed record PriorityItem(Account Account, MetricRow Row, PriorityReason
     {
         if (Reason.Kind != ReasonKind.BurningFast || Row.ResetsAt is not { } reset || Reason.Runway is not { } runway) return null;
         if (runway >= reset - now) return null;
-        return Formatters.Duration(now, now + runway) is { } d ? $"Out in {d}" : null;
+        return Formatters.Duration(now, now + runway) is { } d ? Formatters.L($"Out in {d}", $"{d}後用完") : null;
     }
 
     public string? ResetsInText(DateTimeOffset now) =>
-        Reason.Kind == ReasonKind.UseItOrLoseIt && Reason.ResetsAt is { } r && Formatters.Duration(now, r) is { } d ? $"Resets in {d}" : null;
+        Reason.Kind == ReasonKind.UseItOrLoseIt && Reason.ResetsAt is { } r && Formatters.Duration(now, r) is { } d ? Formatters.L($"Resets in {d}", $"{d}後重置") : null;
 
     public string? UsedUpNote(DateTimeOffset now) => Reason.Kind == ReasonKind.EmptyBalance ? Row.AmountText : Row.ResetText(now);
 

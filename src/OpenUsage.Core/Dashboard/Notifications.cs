@@ -23,18 +23,18 @@ public static class NotificationLogic
 
     public static string Title(Milestone m) => m switch
     {
-        Milestone.Critical => "Critical",
-        Milestone.Warning => "Warning",
-        Milestone.BurningFast => "Burning Fast",
-        _ => "Use It or Lose It",
+        Milestone.Critical => Formatters.L("Critical", "嚴重不足"),
+        Milestone.Warning => Formatters.L("Warning", "額度偏低"),
+        Milestone.BurningFast => Formatters.L("Burning Fast", "消耗過快"),
+        _ => Formatters.L("Use It or Lose It", "快重置了,記得用"),
     };
 
     public static string Body(Milestone m, PriorityLimits l) => m switch
     {
-        Milestone.Critical => $"{l.Critical}% or less left for this window.",
-        Milestone.Warning => $"{l.Warning}% or less left for this window.",
-        Milestone.BurningFast => "May run out before the limit resets.",
-        _ => "Over 50% left, resets in under 24 hours.",
+        Milestone.Critical => Formatters.L($"{l.Critical}% or less left for this window.", $"這個週期只剩 {l.Critical}% 以下。"),
+        Milestone.Warning => Formatters.L($"{l.Warning}% or less left for this window.", $"這個週期只剩 {l.Warning}% 以下。"),
+        Milestone.BurningFast => Formatters.L("May run out before the limit resets.", "照目前速度,可能在重置前用完。"),
+        _ => Formatters.L("Over 50% left, resets in under 24 hours.", "還剩超過 50%,24 小時內就會重置。"),
     };
 
     public static bool IsLevel(Milestone m) => m is Milestone.Critical or Milestone.Warning;
@@ -122,7 +122,7 @@ public sealed class NotificationEvaluator(Func<string, string, string, bool> pos
             foreach (var m in fire)
             {
                 if (levelDelivered && NotificationLogic.IsLevel(m)) { state.Fired.Add(m); continue; }
-                var delivered = isOn(m) && post(NotificationLogic.Title(m), $"{accountName(row.CardId)} {row.Title}", NotificationLogic.Body(m, row.Limits));
+                var delivered = isOn(m) && post(NotificationLogic.Title(m), $"{accountName(row.CardId)} {Formatters.Text(row.Title)}", NotificationLogic.Body(m, row.Limits));
                 if (!delivered) continue;
                 if (m == Milestone.BurningFast) paceDelivered = true;
                 if (NotificationLogic.IsLevel(m)) levelDelivered = true;

@@ -1,0 +1,102 @@
+using System.Text.RegularExpressions;
+
+namespace OpenUsage.Core.Localization;
+
+public static partial class Zh
+{
+    /// Provider-specific display strings (src/OpenUsage.Core/Providers/**).
+    private static readonly Dictionary<string, string> ProviderStrings = new()
+    {
+        // Metric labels and titles
+        ["Agent Usage"] = "代理程式用量",
+        ["Orb Hours"] = "Orb 時數",
+        ["Amp Free"] = "Amp 免費額度",
+        ["Individual Credits"] = "個人點數",
+        ["Argon Weekly"] = "Argon 每週",
+        ["Claude Weekly"] = "Claude 每週",
+        ["Spark Weekly"] = "Spark 每週",
+        ["Extra usage spent"] = "已花費額外用量",
+        ["Rate Limit Resets"] = "額度重置次數",
+        ["Credit Limit"] = "點數上限",
+        ["Org Credits"] = "組織點數",
+        ["Org Spend"] = "組織支出",
+        ["Total usage"] = "總用量",
+        ["Total Usage"] = "總用量",
+        ["Cursor Models"] = "Cursor 模型",
+        ["Other Models"] = "其他模型",
+        ["On-demand"] = "隨用隨付",
+        ["Grok Bot usage"] = "Grok Bot 用量",
+        ["Team Spend"] = "團隊支出",
+        ["Daily quota"] = "每日額度",
+        ["Weekly quota"] = "每週額度",
+        ["Extra usage balance"] = "額外用量餘額",
+        ["Weekly limit"] = "每週上限",
+        ["Pay as you go"] = "依用量付費",
+        ["Purchased Credits"] = "已購點數",
+        ["Budget"] = "預算",
+        ["This Week"] = "本週",
+        ["This Month"] = "本月",
+        // Value labels
+        ["available"] = "可用",
+        ["credits"] = "點數",
+        ["tokens"] = "Token",
+        ["requests"] = "請求",
+        ["searches"] = "次搜尋",
+        ["hours"] = "小時",
+        ["today"] = "今天",
+        ["yesterday"] = "昨天",
+        ["this week"] = "本週",
+        ["this month"] = "本月",
+        // Plans
+        ["Free"] = "免費",
+        ["Pay-as-you-go"] = "依用量付費",
+        ["Business Premium"] = "Business 進階版",
+        // Messages
+        ["Device sign-in failed."] = "裝置登入失敗。",
+        ["Antigravity usage is temporarily unavailable. Try again shortly."] = "Antigravity 用量暫時無法取得,請稍後再試。",
+        ["Antigravity couldn't find a project with quota access for this account. Try again shortly."] = "Antigravity 找不到此帳號可存取額度的專案,請稍後再試。",
+        ["Google reports no Antigravity quota subscription for this project."] = "Google 表示此專案沒有 Antigravity 額度訂閱。",
+        ["Claude didn’t return your profile. Click Try Again to sign in again."] = "Claude 沒有回傳你的個人資料。請按「重試」重新登入。",
+        ["Devin didn’t accept the sign-in. Click Try Again to sign in again."] = "Devin 未接受這次登入。請按「重試」重新登入。",
+        ["Devin signed you in but didn’t return your account. Click Try Again to sign in again."] = "Devin 已讓你登入,但沒有回傳你的帳號。請按「重試」重新登入。",
+        ["OpenUsage works with GitHub Enterprise on GHE.com. Enter an address like octocorp.ghe.com."] = "OpenUsage 支援 GHE.com 上的 GitHub Enterprise。請輸入像 octocorp.ghe.com 的位址。",
+        ["Copilot usage data is unavailable for this account."] = "此帳號無法取得 Copilot 用量資料。",
+        ["GitHub Domain"] = "GitHub 網域",
+        ["Leave blank for github.com, or enter your GitHub Enterprise Cloud domain like octocorp.ghe.com"] = "使用 github.com 請留空,或輸入你的 GitHub Enterprise Cloud 網域,例如 octocorp.ghe.com",
+        ["GitHub Organization"] = "GitHub 組織",
+        ["The organization's name, like octocorp"] = "組織名稱,例如 octocorp",
+        ["GitHub Token"] = "GitHub 權杖",
+        ["A token from an owner or billing manager of the organization that can read billing"] = "組織擁有者或帳務管理員的權杖,需具備讀取帳務的權限",
+        ["No active Cursor subscription."] = "沒有有效的 Cursor 訂閱。",
+        ["Total usage limit missing from API response."] = "API 回應中缺少總用量上限。",
+        ["Cursor request-based usage data unavailable. Try again later."] = "無法取得 Cursor 以請求數計算的用量資料,請稍後再試。",
+        ["Enterprise usage data unavailable. Try again later."] = "無法取得 Enterprise 用量資料,請稍後再試。",
+        ["Team request-based usage data unavailable. Try again later."] = "無法取得團隊以請求數計算的用量資料,請稍後再試。",
+        ["Devin reports no quota for this account."] = "Devin 表示此帳號沒有額度。",
+        ["Grok team accounts have no personal quota."] = "Grok 團隊帳號沒有個人額度。",
+        ["No Muse Code subscription on this account."] = "此帳號沒有 Muse Code 訂閱。",
+        ["No OpenCode Go subscription on this account."] = "此帳號沒有 OpenCode Go 訂閱。",
+        ["No active GLM Coding Plan. Subscribe at z.ai/subscribe to see usage."] = "沒有有效的 GLM Coding Plan。請到 z.ai/subscribe 訂閱後即可查看用量。",
+        ["Z.ai rejected the API key."] = "Z.ai 拒絕了這組 API 金鑰。",
+        ["API Key"] = "API 金鑰",
+    };
+
+    private static readonly (Regex, Func<Match, string>)[] ProviderPatterns =
+    [
+        (R(@"(.+) device sign-in expired\."), m => $"{m.Groups[1].Value} 裝置登入已逾時。"),
+        (R(@"(.+) device sign-in failed\."), m => $"{m.Groups[1].Value} 裝置登入失敗。"),
+        (R(@"(.+) device sign-in was denied\."), m => $"{m.Groups[1].Value} 裝置登入遭拒絕。"),
+        (R(@"(.+) sign-in failed\."), m => $"{m.Groups[1].Value} 登入失敗。"),
+        (R(@"(.+) API Key"), m => $"{m.Groups[1].Value} API 金鑰"),
+        (R(@"Paste a key from (.+)"), m => $"請貼上從 {m.Groups[1].Value} 取得的金鑰"),
+        (R(@"(.+) Account"), m => $"{m.Groups[1].Value} 帳號"),
+        (R(@"(.+) cap"), m => $"上限 {m.Groups[1].Value}"),
+        (R(@"Last (\d+) Days"), m => $"近 {m.Groups[1].Value} 天"),
+        (R(@"Prior (\d+) Days"), m => $"前 {m.Groups[1].Value} 天"),
+        (R(@"in (\d+) days"), m => $"近 {m.Groups[1].Value} 天"),
+        (R(@"in prior (\d+) days"), m => $"前 {m.Groups[1].Value} 天"),
+        (R(@"Couldn’t reach (.+)\. Check the address and your connection\."), m => $"無法連線到 {m.Groups[1].Value}。請檢查位址與網路連線。"),
+        (R(@"(.+) has no Copilot seat on (.+)\. Ask your GitHub admin for one, then try again\."), m => $"{m.Groups[1].Value} 在 {m.Groups[2].Value} 上沒有 Copilot 席位。請向 GitHub 管理員申請後再試一次。"),
+        (R(@"GitHub has no organization “(.+)” this token can read\."), m => $"GitHub 上沒有此權杖可讀取的組織「{m.Groups[1].Value}」。"),
+    ];
+}

@@ -161,33 +161,33 @@ public sealed class PanelWindow : Window
         UIElement left;
         if (_screen == Screen.Dashboard)
         {
-            left = Ui.Segmented([(DefaultTab.Priority, "Priority"), (DefaultTab.AllUsage, "All Usage")], _tab, t => { _tab = t; Render(); });
+            left = Ui.Segmented([(DefaultTab.Priority, "優先"), (DefaultTab.AllUsage, "全部用量")], _tab, t => { _tab = t; Render(); });
             var refreshing = _host.Engine.Accounts.Any(a => _host.Engine.IsRefreshing(a.CardId));
-            var refresh = Ui.Icon(refreshing ? "" : "", () => _ = _host.RefreshAllAsync(force: true), "Refresh (Ctrl+R)");
+            var refresh = Ui.Icon(refreshing ? "" : "", () => _ = _host.RefreshAllAsync(force: true), "重新整理 (Ctrl+R)");
             refresh.IsEnabled = !refreshing;
             right.Children.Add(refresh);
-            right.Children.Add(Ui.Icon("", () => ShowScreen(Screen.Accounts), "Accounts"));
-            right.Children.Add(Ui.Icon("", () => ShowScreen(Screen.Settings), "Settings (Ctrl+,)"));
+            right.Children.Add(Ui.Icon("", () => ShowScreen(Screen.Accounts), "帳號"));
+            right.Children.Add(Ui.Icon("", () => ShowScreen(Screen.Settings), "設定 (Ctrl+,)"));
         }
         else
         {
             var title = _screen switch
             {
-                Screen.Accounts => "Accounts",
-                Screen.AccountDetail => _detail?.FullName ?? "Account",
-                Screen.AddAccount => "Add Account",
-                _ => "Settings",
+                Screen.Accounts => "帳號",
+                Screen.AccountDetail => _detail?.FullName ?? "帳號",
+                Screen.AddAccount => "新增帳號",
+                _ => "設定",
             };
-            left = Ui.Stack(Orientation.Horizontal, Ui.Icon("", Back, "Back (Esc)"), Ui.Text(title, 14, weight: FontWeights.SemiBold));
+            left = Ui.Stack(Orientation.Horizontal, Ui.Icon("", Back, "返回 (Esc)"), Ui.Text(title, 14, weight: FontWeights.SemiBold));
         }
         return new Border { Padding = new Thickness(10, 10, 8, 6), Child = Ui.Row(left, right) };
     }
 
     private UIElement Footer()
     {
-        var text = _host.IsDemo ? "Demo data" : _host.Engine.LastRefreshAt is { } at
-            ? $"Updated {Core.Dashboard.Formatters.ShortTime(at)}" : "";
-        var quit = Ui.Button("Quit", _host.Quit);
+        var text = _host.IsDemo ? "示範資料" : _host.Engine.LastRefreshAt is { } at
+            ? $"更新於 {Core.Dashboard.Formatters.ShortTime(at)}" : "";
+        var quit = Ui.Button("結束", _host.Quit);
         return new Border
         {
             BorderBrush = Ui.B(Ui.P.Separator), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(12, 6, 10, 8),

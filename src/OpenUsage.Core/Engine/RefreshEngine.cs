@@ -310,12 +310,12 @@ public sealed class RefreshEngine
         lock (_gate)
         {
             if (!_backoffs.TryGetValue(cardId, out var b)) return null;
-            if (!b.ProviderAsked) return b.Message;
+            if (!b.ProviderAsked) return Formatters.Text(b.Message);
             var now = _now();
-            var name = _runtimes.GetValueOrDefault(cardId)?.Account.Kind.DisplayName() ?? "The provider";
-            if (now < b.RetryAt) return $"{name} asked OpenUsage to wait. Retrying at {Formatters.CompactClock(b.RetryAt, now)}.";
-            if (_snapshots.TryGetValue(cardId, out var s) && s.IsStale(now) && Formatters.Duration(s.RefreshedAt, now) is { } d) return $"Last updated {d} ago";
-            return "Waiting to retry after a rate limit.";
+            var name = _runtimes.GetValueOrDefault(cardId)?.Account.Kind.DisplayName() ?? Formatters.L("The provider", "服務");
+            if (now < b.RetryAt) return Formatters.L($"{name} asked OpenUsage to wait. Retrying at {Formatters.CompactClock(b.RetryAt, now)}.", $"{name} 要求 OpenUsage 稍候,將於 {Formatters.CompactClock(b.RetryAt, now)} 重試。");
+            if (_snapshots.TryGetValue(cardId, out var s) && s.IsStale(now) && Formatters.Duration(s.RefreshedAt, now) is { } d) return Formatters.L($"Last updated {d} ago", $"{d}前更新");
+            return Formatters.L("Waiting to retry after a rate limit.", "遇到速率限制,等待重試中。");
         }
     }
 

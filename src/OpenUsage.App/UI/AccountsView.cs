@@ -24,8 +24,8 @@ public static class AccountsView
                 var order = new StackPanel { Orientation = Orientation.Horizontal };
                 if (kinds.Count > 1)
                 {
-                    order.Children.Add(Ui.Icon("", () => host.Accounts.MoveProvider(kind, -1), $"Move {kind.DisplayName()} up"));
-                    order.Children.Add(Ui.Icon("", () => host.Accounts.MoveProvider(kind, 1), $"Move {kind.DisplayName()} down"));
+                    order.Children.Add(Ui.Icon("", () => host.Accounts.MoveProvider(kind, -1), $"將 {kind.DisplayName()} 上移"));
+                    order.Children.Add(Ui.Icon("", () => host.Accounts.MoveProvider(kind, 1), $"將 {kind.DisplayName()} 下移"));
                 }
                 list.Children.Add(Ui.Row(Ui.Text(kind.DisplayName(), 13.5, weight: FontWeights.SemiBold), order, new Thickness(0, 0, 0, 4)));
                 var mine = accounts.Where(a => a.Kind == kind).ToList();
@@ -38,10 +38,10 @@ public static class AccountsView
                     var buttons = new StackPanel { Orientation = Orientation.Horizontal };
                     if (mine.Count > 1)
                     {
-                        buttons.Children.Add(Ui.Icon("", () => host.Accounts.Move(a.Id, -1), "Move up"));
-                        buttons.Children.Add(Ui.Icon("", () => host.Accounts.Move(a.Id, 1), "Move down"));
+                        buttons.Children.Add(Ui.Icon("", () => host.Accounts.Move(a.Id, -1), "上移"));
+                        buttons.Children.Add(Ui.Icon("", () => host.Accounts.Move(a.Id, 1), "下移"));
                     }
-                    buttons.Children.Add(Ui.Icon("", () => panel.OpenAccount(a), "Open"));
+                    buttons.Children.Add(Ui.Icon("", () => panel.OpenAccount(a), "開啟"));
                     var row = Ui.Row(name, buttons, new Thickness(0, 3, 0, 3));
                     row.Background = System.Windows.Media.Brushes.Transparent;
                     row.MouseLeftButtonUp += (_, _) => panel.OpenAccount(a);
@@ -51,23 +51,23 @@ public static class AccountsView
                 s.Children.Add(Ui.Card(list));
             }
         }
-        s.Children.Add(Ui.Header("Add Account"));
+        s.Children.Add(Ui.Header("新增帳號"));
         s.Children.Add(Ui.Card(ProviderPicker(host, panel)));
         return s;
     }
 
     private static string AuthText(Account a) => a.AuthMethod switch
     {
-        AuthMethod.ApiKey => "API key",
-        AuthMethod.OrganizationToken => $"Organization {a.Organization}",
-        _ => a.Domain is { } d ? $"Signed in · {d}" : "Signed in",
+        AuthMethod.ApiKey => "API 金鑰",
+        AuthMethod.OrganizationToken => $"組織 {a.Organization}",
+        _ => a.Domain is { } d ? $"已登入 · {d}" : "已登入",
     };
 
     private static UIElement ProviderPicker(AppHost host, PanelWindow panel)
     {
         var wrap = new WrapPanel();
         var options = Enum.GetValues<ProviderKind>().Select(k => (k, LoginVariant.Default, k.DisplayName())).ToList();
-        options.Insert(options.FindIndex(o => o.k == ProviderKind.Copilot) + 1, (ProviderKind.Copilot, LoginVariant.CopilotOrganization, "Copilot Organization"));
+        options.Insert(options.FindIndex(o => o.k == ProviderKind.Copilot) + 1, (ProviderKind.Copilot, LoginVariant.CopilotOrganization, "Copilot 組織"));
         foreach (var (kind, variant, label) in options)
         {
             var b = Ui.Button(label, () => panel.StartAdding(new AddAccountView(host, panel, kind, variant, null)));
@@ -75,7 +75,7 @@ public static class AccountsView
             wrap.Children.Add(b);
         }
         if (host.IsDemo)
-            return Ui.Stack(Ui.Secondary("Demo mode: sign-ins are saved only until you quit."), new Border { Height = 6 }, wrap);
+            return Ui.Stack(Ui.Secondary("示範模式:登入資料只保留到結束程式為止。"), new Border { Height = 6 }, wrap);
         return wrap;
     }
 
@@ -85,18 +85,18 @@ public static class AccountsView
         var snapshot = host.Engine.Snapshot(account.CardId);
         var problem = host.Engine.Problem(account.CardId);
 
-        var name = Ui.Input(account.Label, "Account name");
-        var save = Ui.Button("Rename", () => host.Rename(account, name.Text));
+        var name = Ui.Input(account.Label, "帳號名稱");
+        var save = Ui.Button("重新命名", () => host.Rename(account, name.Text));
         name.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) host.Rename(account, name.Text); };
         var info = Ui.Stack(
-            Ui.Secondary("Name"),
+            Ui.Secondary("名稱"),
             Ui.Row(name, save),
             new Border { Height = 8 },
-            Ui.Row(Ui.Secondary("Provider"), Ui.Text(account.Kind.DisplayName(), 12.5)),
-            Ui.Row(Ui.Secondary("Sign-in"), Ui.Text(AuthText(account), 12.5)),
-            Ui.Row(Ui.Secondary("Plan"), Ui.Text(snapshot?.Plan ?? "—", 12.5)),
-            Ui.Row(Ui.Secondary("Last updated"), Ui.Text(snapshot is { } sn ? Core.Dashboard.Formatters.DateAndTime(sn.RefreshedAt) : "Never", 12.5)),
-            Ui.Row(Ui.Secondary("Account ID"), Ui.Text(account.CardId, 12)));
+            Ui.Row(Ui.Secondary("服務"), Ui.Text(account.Kind.DisplayName(), 12.5)),
+            Ui.Row(Ui.Secondary("登入方式"), Ui.Text(AuthText(account), 12.5)),
+            Ui.Row(Ui.Secondary("方案"), Ui.Text(Zh.T(snapshot?.Plan ?? "—"), 12.5)),
+            Ui.Row(Ui.Secondary("最後更新"), Ui.Text(snapshot is { } sn ? Core.Dashboard.Formatters.DateAndTime(sn.RefreshedAt) : "從未", 12.5)),
+            Ui.Row(Ui.Secondary("帳號 ID"), Ui.Text(account.CardId, 12)));
         save.Margin = new Thickness(6, 0, 0, 0);
         s.Children.Add(Ui.Card(info));
         if (problem != null)
@@ -109,44 +109,44 @@ public static class AccountsView
         {
             var id = $"{account.CardId}.{d.Key}";
             var hasData = snapshot?.Line(d.Label) != null || d.IsTimeRange;
-            var label = Ui.Text(d.Title + (hasData ? "" : "  (not reported)"), 12.5, hasData ? Ui.P.Text : Ui.P.Secondary);
-            var shown = Ui.Toggle("Show", !host.Layout.IsHidden(id), v => host.Layout.SetHidden(id, !v));
-            var pin = Ui.Toggle("Pin", host.Layout.IsPinned(id), v => host.Layout.SetPinned(id, v));
+            var label = Ui.Text(Zh.T(d.Title) + (hasData ? "" : "(未回報)"), 12.5, hasData ? Ui.P.Text : Ui.P.Secondary);
+            var shown = Ui.Toggle("顯示", !host.Layout.IsHidden(id), v => host.Layout.SetHidden(id, !v));
+            var pin = Ui.Toggle("釘選", host.Layout.IsPinned(id), v => host.Layout.SetPinned(id, v));
             pin.Margin = new Thickness(10, 4, 0, 4);
             var right = Ui.Stack(Orientation.Horizontal, shown, pin,
-                Ui.Icon("", () => host.Layout.MoveMetric(account.CardId, descriptors, d.Key, -1), "Move up"),
-                Ui.Icon("", () => host.Layout.MoveMetric(account.CardId, descriptors, d.Key, 1), "Move down"));
+                Ui.Icon("", () => host.Layout.MoveMetric(account.CardId, descriptors, d.Key, -1), "上移"),
+                Ui.Icon("", () => host.Layout.MoveMetric(account.CardId, descriptors, d.Key, 1), "下移"));
             metrics.Children.Add(Ui.Row(label, right));
         }
         if (metrics.Children.Count > 0)
         {
-            s.Children.Add(Ui.Header("Metrics"));
+            s.Children.Add(Ui.Header("指標"));
             s.Children.Add(Ui.Card(metrics));
         }
 
         var actions = new WrapPanel();
         void Add(Button b) { b.Margin = new Thickness(0, 0, 6, 6); actions.Children.Add(b); }
-        Add(Ui.Button("Refresh", () => _ = host.RefreshAsync(account.CardId, force: true)));
+        Add(Ui.Button("重新整理", () => _ = host.RefreshAsync(account.CardId, force: true)));
         var variant = account.Organization != null ? LoginVariant.CopilotOrganization : LoginVariant.Default;
-        Add(Ui.Button(account.AuthMethod == AuthMethod.OAuth ? "Sign In Again" : "Replace Key",
+        Add(Ui.Button(account.AuthMethod == AuthMethod.OAuth ? "重新登入" : "更換金鑰",
             () => panel.StartAdding(new AddAccountView(host, panel, account.Kind, variant, account))));
         foreach (var link in account.Kind.Links())
             Add(Ui.Button(link.Label, () => BrowserLauncher.Open(link.Url)));
         var confirm = false;
         Button? remove = null;
-        remove = Ui.Button("Remove Account…", () =>
+        remove = Ui.Button("移除帳號…", () =>
         {
             if (!confirm)
             {
                 confirm = true;
-                ((TextBlock)remove!.Content).Text = "Click again to remove";
+                ((TextBlock)remove!.Content).Text = "再按一次確認移除";
                 return;
             }
             host.RemoveAccount(account);
             panel.Back();
         }, danger: true);
         Add(remove);
-        s.Children.Add(Ui.Header("Actions"));
+        s.Children.Add(Ui.Header("操作"));
         s.Children.Add(Ui.Card(actions));
         return s;
     }
@@ -179,7 +179,7 @@ public sealed class AddAccountView : ILoginUi
         _ = RunAsync();
     }
 
-    private string Name => _variant == LoginVariant.CopilotOrganization ? "Copilot Organization" : _kind.DisplayName();
+    private string Name => _variant == LoginVariant.CopilotOrganization ? "Copilot 組織" : _kind.DisplayName();
 
     public UIElement View() => _state();
 
@@ -209,7 +209,7 @@ public sealed class AddAccountView : ILoginUi
         catch (Exception e)
         {
             IsBusy = false;
-            var message = e is LoginException or ProviderException ? e.Message : "Sign-in failed. Try again.";
+            var message = e is LoginException or ProviderException ? Zh.T(e.Message) : "登入失敗,請再試一次。";
             // Login and provider messages are our own fixed strings (status codes, OAuth error codes), never tokens.
             AppLog.Error(e is LoginException or ProviderException
                 ? $"{_kind.Id()} sign-in failed: {e.Message}"
@@ -220,33 +220,33 @@ public sealed class AddAccountView : ILoginUi
 
     private void Show(Func<UIElement> state) => _ui.InvokeAsync(() => { _state = state; _panel.Render(); });
 
-    private UIElement Working() => Ui.Card(Ui.Stack(Ui.Text($"Signing in to {Name}…", 13, weight: FontWeights.Medium)));
+    private UIElement Working() => Ui.Card(Ui.Stack(Ui.Text($"正在登入 {Name}…", 13, weight: FontWeights.Medium)));
 
     private UIElement Failed(string message) => Ui.Card(Ui.Stack(
-        Ui.Text("Sign-in Failed", 13, weight: FontWeights.SemiBold),
+        Ui.Text("登入失敗", 13, weight: FontWeights.SemiBold),
         new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = Ui.B(Palette.Amber), FontSize = 12, Margin = new Thickness(0, 4, 0, 8) },
         Ui.Stack(Orientation.Horizontal,
-            Ui.Button("Try Again", () => _panel.StartAdding(new AddAccountView(_host, _panel, _kind, _variant, _replacing)), primary: true),
+            Ui.Button("重試", () => _panel.StartAdding(new AddAccountView(_host, _panel, _kind, _variant, _replacing)), primary: true),
             new Border { Width = 6 },
-            Ui.Button("Cancel", _panel.Back))));
+            Ui.Button("取消", _panel.Back))));
 
     public Task ShowBrowserAsync(Uri url, bool acceptsPastedCode)
     {
         Show(() =>
         {
             var s = Ui.Stack(
-                Ui.Text($"Continue in Your Browser", 13, weight: FontWeights.SemiBold),
-                new TextBlock { Text = $"Sign in to {Name} in the browser window that opened. OpenUsage finishes on its own.", TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Ui.B(Ui.P.Secondary), Margin = new Thickness(0, 4, 0, 8) });
+                Ui.Text("請在瀏覽器中繼續", 13, weight: FontWeights.SemiBold),
+                new TextBlock { Text = $"請在剛開啟的瀏覽器視窗登入 {Name},完成後 OpenUsage 會自動接手。", TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Ui.B(Ui.P.Secondary), Margin = new Thickness(0, 4, 0, 8) });
             if (acceptsPastedCode)
             {
-                var code = Ui.Input("", "Paste the code the page shows");
-                var submit = Ui.Button("Submit Code", () => { if (!string.IsNullOrWhiteSpace(code.Text)) _pasted?.TrySetResult(code.Text.Trim()); }, primary: true);
+                var code = Ui.Input("", "貼上頁面顯示的代碼");
+                var submit = Ui.Button("送出代碼", () => { if (!string.IsNullOrWhiteSpace(code.Text)) _pasted?.TrySetResult(code.Text.Trim()); }, primary: true);
                 submit.Margin = new Thickness(6, 0, 0, 0);
-                s.Children.Add(Ui.Secondary("If the page shows a code instead, paste it here:"));
+                s.Children.Add(Ui.Secondary("如果頁面改為顯示一組代碼,請貼在這裡:"));
                 s.Children.Add(Ui.Row(code, submit, new Thickness(0, 4, 0, 8)));
             }
             s.Children.Add(Ui.Stack(Orientation.Horizontal,
-                Ui.Button("Open Browser Again", () => BrowserLauncher.Open(url)), new Border { Width = 6 }, Ui.Button("Cancel", _panel.Back)));
+                Ui.Button("重新開啟瀏覽器", () => BrowserLauncher.Open(url)), new Border { Width = 6 }, Ui.Button("取消", _panel.Back)));
             return Ui.Card(s);
         });
         return Task.CompletedTask;
@@ -255,15 +255,15 @@ public sealed class AddAccountView : ILoginUi
     public Task ShowDeviceCodeAsync(string userCode, Uri verificationUrl)
     {
         Show(() => Ui.Card(Ui.Stack(
-            Ui.Text("Enter This Code", 13, weight: FontWeights.SemiBold),
+            Ui.Text("請輸入這組代碼", 13, weight: FontWeights.SemiBold),
             new TextBlock { Text = userCode, FontSize = 26, FontWeight = FontWeights.Bold, FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas"), Foreground = Ui.B(Ui.P.Text), Margin = new Thickness(0, 6, 0, 6) },
-            new TextBlock { Text = $"Open {verificationUrl.Host} and enter the code to sign in to {Name}.", TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Ui.B(Ui.P.Secondary), Margin = new Thickness(0, 0, 0, 8) },
+            new TextBlock { Text = $"開啟 {verificationUrl.Host} 並輸入代碼,即可登入 {Name}。", TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Ui.B(Ui.P.Secondary), Margin = new Thickness(0, 0, 0, 8) },
             Ui.Stack(Orientation.Horizontal,
-                Ui.Button("Copy Code", () => { try { Clipboard.SetText(userCode); } catch (System.Runtime.InteropServices.ExternalException) { } }),
+                Ui.Button("複製代碼", () => { try { Clipboard.SetText(userCode); } catch (System.Runtime.InteropServices.ExternalException) { } }),
                 new Border { Width = 6 },
-                Ui.Button("Open Browser", () => BrowserLauncher.Open(verificationUrl), primary: true),
+                Ui.Button("開啟瀏覽器", () => BrowserLauncher.Open(verificationUrl), primary: true),
                 new Border { Width = 6 },
-                Ui.Button("Cancel", _panel.Back)))));
+                Ui.Button("取消", _panel.Back)))));
         return Task.CompletedTask;
     }
 
@@ -293,7 +293,7 @@ public sealed class AddAccountView : ILoginUi
             }
             else
             {
-                var tb = Ui.Input("", hint);
+                var tb = Ui.Input("", Zh.T(hint));
                 input = tb;
                 read = () => tb.Text;
             }
@@ -301,16 +301,16 @@ public sealed class AddAccountView : ILoginUi
             input.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Submit(); };
             input.Loaded += (_, _) => input.Focus();
             var s = Ui.Stack(
-                Ui.Text(title, 13, weight: FontWeights.SemiBold),
-                new TextBlock { Text = hint, TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Ui.B(Ui.P.Secondary), Margin = new Thickness(0, 4, 0, 6) },
+                Ui.Text(Zh.T(title), 13, weight: FontWeights.SemiBold),
+                new TextBlock { Text = Zh.T(hint), TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Ui.B(Ui.P.Secondary), Margin = new Thickness(0, 4, 0, 6) },
                 input,
                 new Border { Height = 8 },
                 Ui.Stack(Orientation.Horizontal,
-                    Ui.Button("Continue", Submit, primary: true),
+                    Ui.Button("繼續", Submit, primary: true),
                     new Border { Width = 6 },
-                    Ui.Button("Cancel", () => { tcs.TrySetResult(null); _panel.Back(); })));
+                    Ui.Button("取消", () => { tcs.TrySetResult(null); _panel.Back(); })));
             if (_kind.KeyPage() is { } page && secret)
-                s.Children.Insert(2, DashboardViews.Link($"Get a key at {page.Host}", () => BrowserLauncher.Open(page)));
+                s.Children.Insert(2, DashboardViews.Link($"到 {page.Host} 取得金鑰", () => BrowserLauncher.Open(page)));
             return Ui.Card(s);
         });
         return tcs.Task;

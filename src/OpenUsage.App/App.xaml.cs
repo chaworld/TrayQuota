@@ -15,7 +15,7 @@ public partial class App : Application
         _single = new Mutex(true, demo ? @"Local\OpenUsage.Windows.Demo" : @"Local\OpenUsage.Windows", out var first);
         if (!first)
         {
-            MessageBox.Show("OpenUsage is already running. Click its icon in the notification area.", "OpenUsage");
+            MessageBox.Show("OpenUsage 已在執行中,請點選通知區域裡的圖示。", "OpenUsage");
             Shutdown();
             return;
         }

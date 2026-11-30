@@ -20,14 +20,14 @@ public static class DashboardViews
         if (host.Engine.Accounts.Count == 0) return Empty(panel);
         if (board.Pinned.Count > 0)
         {
-            s.Children.Add(Ui.Header("Pinned"));
+            s.Children.Add(Ui.Header("已釘選"));
             s.Children.Add(Ui.Card(Rows(board.Pinned.Select(p => PriorityRow(host, p.Account, p.Row, p.Item, now)))));
         }
         switch (board.Summary)
         {
             case BoardSummary.NoReportedLimits:
-                s.Children.Add(Ui.Card(Ui.Stack(Ui.Text("No Reported Limits", weight: FontWeights.Medium),
-                    Link("View All Usage", () => panel.ShowTab(DefaultTab.AllUsage)))));
+                s.Children.Add(Ui.Card(Ui.Stack(Ui.Text("沒有回報的額度", weight: FontWeights.Medium),
+                    Link("查看全部用量", () => panel.ShowTab(DefaultTab.AllUsage)))));
                 break;
             case BoardSummary.Unavailable:
                 s.Children.Add(Notices(host, panel, board));
@@ -35,14 +35,14 @@ public static class DashboardViews
             case BoardSummary.AllClear or BoardSummary.Listed:
                 if (board.Attention.Count > 0 || board.ShowsClearRow)
                 {
-                    s.Children.Add(Ui.Header("Running Out"));
+                    s.Children.Add(Ui.Header("即將用完"));
                     s.Children.Add(Ui.Card(board.Attention.Count > 0
                         ? Rows(board.Attention.Select(i => PriorityRow(host, i.Account, i.Row, i, now)))
                         : ClearRow()));
                 }
                 if (board.UseItOrLoseIt.Count > 0)
                 {
-                    s.Children.Add(Ui.Header("Use It or Lose It"));
+                    s.Children.Add(Ui.Header("快重置了,記得用"));
                     s.Children.Add(Ui.Card(Rows(board.UseItOrLoseIt.Select(i => PriorityRow(host, i.Account, i.Row, i, now)))));
                 }
                 if (board.Notices.Count > 0) s.Children.Add(Notices(host, panel, board));
@@ -52,22 +52,22 @@ public static class DashboardViews
         {
             var w = new StackPanel();
             foreach (var a in board.Waiting)
-                w.Children.Add(Ui.Row(Ui.Text($"{a.Kind.DisplayName()}  ", 13, weight: FontWeights.SemiBold), Ui.Secondary("Waiting for usage…"), new Thickness(0, 4, 0, 4)));
+                w.Children.Add(Ui.Row(Ui.Text($"{a.Kind.DisplayName()}  ", 13, weight: FontWeights.SemiBold), Ui.Secondary("等待用量資料…"), new Thickness(0, 4, 0, 4)));
             s.Children.Add(Ui.Card(w));
         }
         if (board.UsedUp.Count > 0)
         {
-            s.Children.Add(Ui.Header("Used Up"));
+            s.Children.Add(Ui.Header("已用完"));
             s.Children.Add(Ui.Card(Rows(board.UsedUp.Select(i => PriorityRow(host, i.Account, i.Row, i, now)))));
         }
         return s;
     }
 
     private static UIElement Empty(PanelWindow panel) => Ui.Card(Ui.Stack(
-        Ui.Text("No Accounts Yet", 14, weight: FontWeights.SemiBold),
-        Ui.Text("Add the AI coding accounts you use to see their usage limits here.", 12, Ui.P.Secondary, wrap: TextWrapping.Wrap),
+        Ui.Text("還沒有帳號", 14, weight: FontWeights.SemiBold),
+        Ui.Text("新增你使用的 AI 程式開發帳號,就能在這裡看到用量額度。", 12, Ui.P.Secondary, wrap: TextWrapping.Wrap),
         new Border { Height = 8 },
-        Ui.Button("Add Account", () => panel.ShowScreen(Screen.Accounts), primary: true)), new Thickness(16));
+        Ui.Button("新增帳號", () => panel.ShowScreen(Screen.Accounts), primary: true)), new Thickness(16));
 
     private static StackPanel Rows(IEnumerable<UIElement> rows)
     {
@@ -89,7 +89,7 @@ public static class DashboardViews
             Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = Ui.B(Color.FromArgb(0x30, Palette.Green.R, Palette.Green.G, Palette.Green.B)),
             Child = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), Foreground = Ui.B(Palette.Green), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
-        var text = Ui.Stack(Ui.Text("All Clear", 13, weight: FontWeights.Medium), Ui.Secondary("Nothing is running out."));
+        var text = Ui.Stack(Ui.Text("一切正常", 13, weight: FontWeights.Medium), Ui.Secondary("目前沒有快用完的額度。"));
         text.Margin = new Thickness(10, 0, 0, 0);
         return Ui.Stack(Orientation.Horizontal, check, text);
     }
@@ -100,11 +100,11 @@ public static class DashboardViews
         foreach (var n in board.Notices)
         {
             var name = Ui.Stack(Orientation.Horizontal, Ui.Text(n.Account.Kind.DisplayName() + "  ", 13, weight: FontWeights.SemiBold), Ui.Secondary(n.Account.Label));
-            var fix = Ui.Button("Fix", () => panel.OpenAccount(n.Account));
+            var fix = Ui.Button("處理", () => panel.OpenAccount(n.Account));
             s.Children.Add(Ui.Row(name, fix, new Thickness(0, 2, 0, 0)));
-            s.Children.Add(new TextBlock { Text = n.Message, FontSize = 11.5, Foreground = Ui.B(Palette.Amber), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) });
+            s.Children.Add(new TextBlock { Text = Zh.T(n.Message), FontSize = 11.5, Foreground = Ui.B(Palette.Amber), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 6) });
         }
-        return Ui.Stack(Ui.Header("Needs Attention"), Ui.Card(s));
+        return Ui.Stack(Ui.Header("需要處理"), Ui.Card(s));
     }
 
     /// Gauge · provider + metric · amount + note.
@@ -113,7 +113,7 @@ public static class DashboardViews
         var color = row.MeterState(now) == MeterState.Spent ? Palette.Red : Palette.Of(row.Severity);
         var gauge = Gauge(row.IsBounded ? row.RemainingFraction : 1, color, row.IsBounded ? $"{Math.Round(row.RemainingFraction * 100)}" : "");
         var title = Ui.Stack(
-            Ui.Text(row.Title, 13, weight: FontWeights.Medium),
+            Ui.Text(Zh.T(row.Title), 13, weight: FontWeights.Medium),
             Ui.Secondary($"{account.Kind.DisplayName()} · {account.Label}"));
         title.Margin = new Thickness(10, 0, 8, 0);
         var note = item?.Note(now) ?? row.ResetText(now);
@@ -170,9 +170,9 @@ public static class DashboardViews
                 first = false;
                 card.Children.Add(AccountHeader(host, panel, a, multi || a.Account.Organization != null));
                 if (a.Problem != null || a.Snapshot?.Notice != null)
-                    card.Children.Add(new TextBlock { Text = a.Problem ?? a.Snapshot!.Notice, FontSize = 11.5, Foreground = Ui.B(Palette.Amber), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4) });
+                    card.Children.Add(new TextBlock { Text = a.Problem ?? Zh.T(a.Snapshot!.Notice), FontSize = 11.5, Foreground = Ui.B(Palette.Amber), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4) });
                 if (a.Snapshot == null && a.Problem == null)
-                    card.Children.Add(Ui.Secondary(a.Refreshing ? "Loading usage…" : "Waiting for usage…"));
+                    card.Children.Add(Ui.Secondary(a.Refreshing ? "正在載入用量…" : "等待用量資料…"));
                 foreach (var row in a.Rows) card.Children.Add(MetricRowView(host, a.Account, row, now));
             }
             s.Children.Add(Ui.Card(card));
@@ -187,13 +187,13 @@ public static class DashboardViews
         var plan = a.Snapshot?.Plan is { } p ? new Border
         {
             Background = Ui.B(Ui.P.Hover), CornerRadius = new CornerRadius(5), Padding = new Thickness(6, 1, 6, 1),
-            Child = Ui.Text(p, 11, Ui.P.Secondary),
+            Child = Ui.Text(Zh.T(p), 11, Ui.P.Secondary),
         } : null;
         var header = Ui.Row(name, plan, new Thickness(0, 0, 0, 4));
         header.Background = Brushes.Transparent;
         header.ContextMenu = new ContextMenu();
-        header.ContextMenu.Items.Add(Item("Refresh", () => _ = host.RefreshAsync(a.Account.CardId, force: true)));
-        header.ContextMenu.Items.Add(Item("Account Settings…", () => panel.OpenAccount(a.Account)));
+        header.ContextMenu.Items.Add(Item("重新整理", () => _ = host.RefreshAsync(a.Account.CardId, force: true)));
+        header.ContextMenu.Items.Add(Item("帳號設定…", () => panel.OpenAccount(a.Account)));
         if (a.Problem != null) header.ContextMenu.Items.Add(new MenuItem { Header = a.Problem, IsEnabled = false });
         return header;
     }
@@ -205,7 +205,7 @@ public static class DashboardViews
         var amount = Ui.Text(row.AmountText, 12.5);
         if (row.Descriptor.IsResetCount) amount.Foreground = Ui.B(Palette.Of(row.ExpirySeverity(now)));
         var pinned = host.Layout.IsPinned(row.Id);
-        var title = Ui.Stack(Orientation.Horizontal, Ui.Text(row.Title, 12.5, Ui.P.Text));
+        var title = Ui.Stack(Orientation.Horizontal, Ui.Text(Zh.T(row.Title), 12.5, Ui.P.Text));
         if (pinned) title.Children.Add(new TextBlock { Text = " ", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 10, Foreground = Ui.B(Ui.P.Secondary), VerticalAlignment = VerticalAlignment.Center });
         s.Children.Add(Ui.Row(title, amount));
         if (row.IsBounded && row.HasData)
@@ -214,7 +214,7 @@ public static class DashboardViews
             var color = spent ? Palette.Red : Palette.Of(row.Severity);
             var mark = host.Settings.Value.PaceMarks ? row.PaceMark(now) : null;
             s.Children.Add(Ui.Meter(row.Fraction, color, mark));
-            var reset = row.ResetText(now) is { } r ? (r == Formatters.Imminent ? "Resets soon" : row.ResetDisplay == ResetDisplay.Relative ? $"Resets in {r}" : $"Resets {r}") : "";
+            var reset = row.ResetText(now) is { } r ? (r == "即將" ? "即將重置" : row.ResetDisplay == ResetDisplay.Relative ? $"{r}後重置" : $"{r} 重置") : "";
             var pace = row.PaceTooltip(now) ?? "";
             var line = Ui.Row(Ui.Secondary(reset), Ui.Secondary(pace));
             line.ToolTip = row.ResetTooltip(now);
@@ -230,7 +230,7 @@ public static class DashboardViews
         }
         else if (row.Descriptor.IsResetCount && row.Expiries.Count > 0)
         {
-            s.Children.Add(Ui.Secondary("Next expires " + Formatters.CompactClock(row.Expiries.Min(), now)));
+            s.Children.Add(Ui.Secondary("下次到期:" + Formatters.CompactClock(row.Expiries.Min(), now)));
         }
         s.ContextMenu = MetricMenu(host, account, row);
         return s;
@@ -243,14 +243,14 @@ public static class DashboardViews
     {
         var m = new ContextMenu();
         var pinned = host.Layout.IsPinned(row.Id);
-        m.Items.Add(Item(pinned ? "Unpin from Priority" : "Pin to Priority", () => host.Layout.SetPinned(row.Id, !pinned)));
-        m.Items.Add(Item("Hide", () => host.Layout.SetHidden(row.Id, true)));
+        m.Items.Add(Item(pinned ? "從優先清單取消釘選" : "釘選到優先清單", () => host.Layout.SetPinned(row.Id, !pinned)));
+        m.Items.Add(Item("隱藏", () => host.Layout.SetHidden(row.Id, true)));
         m.Items.Add(new Separator());
         var descriptors = host.Engine.Runtime(account.CardId)?.Provider.Descriptors(account) ?? [];
-        m.Items.Add(Item("Move Up", () => host.Layout.MoveMetric(account.CardId, descriptors, row.Descriptor.Key, -1)));
-        m.Items.Add(Item("Move Down", () => host.Layout.MoveMetric(account.CardId, descriptors, row.Descriptor.Key, 1)));
+        m.Items.Add(Item("上移", () => host.Layout.MoveMetric(account.CardId, descriptors, row.Descriptor.Key, -1)));
+        m.Items.Add(Item("下移", () => host.Layout.MoveMetric(account.CardId, descriptors, row.Descriptor.Key, 1)));
         m.Items.Add(new Separator());
-        m.Items.Add(Item("Refresh", () => _ = host.RefreshAsync(account.CardId, force: true)));
+        m.Items.Add(Item("重新整理", () => _ = host.RefreshAsync(account.CardId, force: true)));
         return m;
     }
 
