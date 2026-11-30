@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using OpenUsage.Core;
 
 namespace OpenUsage.App;
@@ -11,6 +11,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Software rendering: the panel is small and mostly text, and skipping the Direct3D device saves ~30MB.
+        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         var demo = e.Args.Contains("--demo");
         _single = new Mutex(true, demo ? @"Local\OpenUsage.Windows.Demo" : @"Local\OpenUsage.Windows", out var first);
         if (!first)

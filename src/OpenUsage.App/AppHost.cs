@@ -34,6 +34,7 @@ public sealed class AppHost : IDisposable
     public TrayController Tray { get; }
     public PanelWindow Panel { get; }
     public GlobalHotKey HotKey { get; }
+    public MemoryTrim Trim { get; }
     public bool HotKeyFailed { get; private set; }
 
     public IReadOnlyList<DashboardAccount> Dashboard { get; private set; } = [];
@@ -62,6 +63,7 @@ public sealed class AppHost : IDisposable
 
         Tray = new TrayController();
         Panel = new PanelWindow(this);
+        Trim = new MemoryTrim(_ui, () => !Panel.IsVisible);
         HotKey = new GlobalHotKey();
         HotKey.Pressed += () => Panel.Toggle();
         HotKeyFailed = !HotKey.Set(Settings.Value.GlobalShortcut);
@@ -81,6 +83,7 @@ public sealed class AppHost : IDisposable
         _ = Engine.RunAsync(_quit.Token);
         var timer = new DispatcherTimer(TimeSpan.FromSeconds(30), DispatcherPriority.Background, (_, _) => QueueRecompute(), _ui);
         timer.Start();
+        Trim.Soon();
     }
 
     /// The live proxy setting, read on every request.
@@ -147,6 +150,7 @@ public sealed class AppHost : IDisposable
             _ => s.UseItOrLoseItAlert.Notify,
         }, id => names.GetValueOrDefault(id, id), now);
         Updated?.Invoke();
+        if (!Panel.IsVisible) Trim.AfterWork();
     }
 
     public Task RefreshAllAsync(bool force) => Engine.RefreshAllAsync(force, _quit.Token);

@@ -118,6 +118,28 @@ public static class ScreenCapture
     [DllImport("user32.dll", SetLastError = true)] private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
 }
 
+/// Windows 11 draws the panel's rounded corners, border and shadow itself (DWM), so the panel can be an
+/// ordinary opaque window instead of a per-pixel-transparent layered one, which costs a full extra
+/// bitmap of memory and forces a slower composition path. Returns false before Windows 11.
+public static class DwmFrame
+{
+    private const int DwmwaWindowCornerPreference = 33, DwmwaBorderColor = 34, DwmwcpRound = 2;
+
+    public static bool Supported => Environment.OSVersion.Version.Build >= 22000;
+
+    public static bool Apply(Window window, System.Windows.Media.Color border)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero || !Supported) return false;
+        var round = DwmwcpRound;
+        var color = border.R | border.G << 8 | border.B << 16; // COLORREF
+        return DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref round, sizeof(int)) == 0
+            & DwmSetWindowAttribute(hwnd, DwmwaBorderColor, ref color, sizeof(int)) == 0;
+    }
+
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+}
+
 /// Terminal helper: adds the folder holding openusage.exe to the user's PATH.
 public static class TerminalHelper
 {
