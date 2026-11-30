@@ -1,0 +1,190 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using OpenUsage.App.Platform;
+using OpenUsage.Core.Models;
+using OpenUsage.Core.Storage;
+using WinForms = System.Windows.Forms;
+
+namespace OpenUsage.App.UI;
+
+public enum Screen { Dashboard, Accounts, AccountDetail, AddAccount, Settings }
+
+/// The popover: a borderless panel above the tray that hides when it loses focus.
+public sealed class PanelWindow : Window
+{
+    private readonly AppHost _host;
+    private readonly Border _frame = new();
+    private readonly DockPanel _root = new() { LastChildFill = true };
+    private readonly ContentControl _header = new();
+    private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+    private readonly ContentControl _footer = new();
+    private DefaultTab _tab;
+    private Screen _screen = Screen.Dashboard;
+    private Account? _detail;
+    private AddAccountView? _adding;
+    private DateTime _hiddenAt;
+
+    public PanelWindow(AppHost host)
+    {
+        _host = host;
+        _tab = host.Settings.Value.DefaultTab;
+        Title = "OpenUsage";
+        Width = 380;
+        Height = 620;
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.NoResize;
+        AllowsTransparency = true;
+        Background = Brushes.Transparent;
+        ShowInTaskbar = false;
+        Topmost = true;
+        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+        DockPanel.SetDock(_header, Dock.Top);
+        DockPanel.SetDock(_footer, Dock.Bottom);
+        _root.Children.Add(_header);
+        _root.Children.Add(_footer);
+        _root.Children.Add(_scroll);
+        _frame.Child = _root;
+        _frame.CornerRadius = new CornerRadius(12);
+        _frame.BorderThickness = new Thickness(1);
+        Content = _frame;
+        Deactivated += (_, _) => { if (_adding == null || !_adding.IsBusy) HidePanel(); };
+        PreviewKeyDown += OnKey;
+        SourceInitialized += (_, _) => ScreenCapture.Exclude(this, _host.Settings.Value.PrivacyMode);
+        host.Updated += () => { if (IsVisible) Render(); };
+        ApplyTheme();
+    }
+
+    public void ApplyTheme()
+    {
+        Ui.P = _host.IsDark ? Palette.Dark : Palette.Light;
+        _frame.Background = Ui.B(Ui.P.Background);
+        _frame.BorderBrush = Ui.B(Ui.P.Separator);
+        if (IsLoaded) ScreenCapture.Exclude(this, _host.Settings.Value.PrivacyMode);
+        Render();
+    }
+
+    public void Toggle()
+    {
+        // A click on the tray icon deactivates the panel first; don't reopen it from that same click.
+        if (IsVisible) { HidePanel(); return; }
+        if ((DateTime.UtcNow - _hiddenAt).TotalMilliseconds < 250) return;
+        ShowPanel();
+    }
+
+    public void ShowScreen(Screen screen)
+    {
+        _screen = screen;
+        if (!IsVisible) ShowPanel(); else Render();
+    }
+
+    private void ShowPanel()
+    {
+        var area = SystemParameters.WorkArea;
+        var cursor = WinForms.Cursor.Position;
+        var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var x = cursor.X / dpi - Width / 2;
+        Left = Math.Clamp(x, area.Left + 8, area.Right - Width - 8);
+        Top = cursor.Y / dpi < area.Top + area.Height / 2 ? area.Top + 8 : area.Bottom - Height - 8;
+        Render();
+        Show();
+        Activate();
+        _ = _host.RefreshAllAsync(force: false);
+    }
+
+    private void HidePanel()
+    {
+        Hide();
+        _hiddenAt = DateTime.UtcNow;
+        if (_screen is Screen.AccountDetail or Screen.AddAccount) { _screen = Screen.Accounts; _adding = null; }
+    }
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            if (_screen == Screen.Dashboard) HidePanel(); else Back();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.R && Keyboard.Modifiers == ModifierKeys.Control) { _ = _host.RefreshAllAsync(force: true); e.Handled = true; }
+        else if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control) { ShowScreen(Screen.Settings); e.Handled = true; }
+        else if (e.Key == Key.Q && Keyboard.Modifiers == ModifierKeys.Control) { _host.Quit(); e.Handled = true; }
+    }
+
+    public void Back()
+    {
+        _screen = _screen switch
+        {
+            Screen.AccountDetail or Screen.AddAccount => Screen.Accounts,
+            _ => Screen.Dashboard,
+        };
+        _adding?.Cancel();
+        _adding = null;
+        Render();
+    }
+
+    public void ShowTab(DefaultTab tab) { _tab = tab; _screen = Screen.Dashboard; Render(); }
+
+    public void OpenAccount(Account account) { _detail = account; _screen = Screen.AccountDetail; Render(); }
+
+    public void StartAdding(AddAccountView view) { _adding = view; _screen = Screen.AddAccount; Render(); }
+
+    public void Render()
+    {
+        var offset = _scroll.VerticalOffset;
+        _header.Content = Header();
+        var body = _screen switch
+        {
+            Screen.Accounts => AccountsView.Build(_host, this),
+            Screen.AccountDetail when _detail != null && _host.Accounts.Accounts.FirstOrDefault(a => a.Id == _detail.Id) is { } a => AccountsView.Detail(_host, this, a),
+            Screen.AddAccount when _adding != null => _adding.View(),
+            Screen.Settings => SettingsView.Build(_host, this),
+            _ => _tab == DefaultTab.Priority ? DashboardViews.Priority(_host, this) : DashboardViews.AllUsage(_host, this),
+        };
+        if (_screen is Screen.AccountDetail or Screen.AddAccount && body is null) _screen = Screen.Accounts;
+        _scroll.Content = new Border { Padding = new Thickness(12, 4, 12, 12), Child = body ?? AccountsView.Build(_host, this) };
+        _scroll.ScrollToVerticalOffset(offset);
+        _footer.Content = Footer();
+    }
+
+    private UIElement Header()
+    {
+        var right = new StackPanel { Orientation = Orientation.Horizontal };
+        UIElement left;
+        if (_screen == Screen.Dashboard)
+        {
+            left = Ui.Segmented([(DefaultTab.Priority, "Priority"), (DefaultTab.AllUsage, "All Usage")], _tab, t => { _tab = t; Render(); });
+            var refreshing = _host.Engine.Accounts.Any(a => _host.Engine.IsRefreshing(a.CardId));
+            var refresh = Ui.Icon(refreshing ? "" : "", () => _ = _host.RefreshAllAsync(force: true), "Refresh (Ctrl+R)");
+            refresh.IsEnabled = !refreshing;
+            right.Children.Add(refresh);
+            right.Children.Add(Ui.Icon("", () => ShowScreen(Screen.Accounts), "Accounts"));
+            right.Children.Add(Ui.Icon("", () => ShowScreen(Screen.Settings), "Settings (Ctrl+,)"));
+        }
+        else
+        {
+            var title = _screen switch
+            {
+                Screen.Accounts => "Accounts",
+                Screen.AccountDetail => _detail?.FullName ?? "Account",
+                Screen.AddAccount => "Add Account",
+                _ => "Settings",
+            };
+            left = Ui.Stack(Orientation.Horizontal, Ui.Icon("", Back, "Back (Esc)"), Ui.Text(title, 14, weight: FontWeights.SemiBold));
+        }
+        return new Border { Padding = new Thickness(10, 10, 8, 6), Child = Ui.Row(left, right) };
+    }
+
+    private UIElement Footer()
+    {
+        var text = _host.IsDemo ? "Demo data" : _host.Engine.LastRefreshAt is { } at
+            ? $"Updated {Core.Dashboard.Formatters.ShortTime(at)}" : "";
+        var quit = Ui.Button("Quit", _host.Quit);
+        return new Border
+        {
+            BorderBrush = Ui.B(Ui.P.Separator), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(12, 6, 10, 8),
+            Child = Ui.Row(Ui.Secondary(text), quit),
+        };
+    }
+}
