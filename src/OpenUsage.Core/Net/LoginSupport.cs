@@ -62,6 +62,8 @@ public sealed class LoopbackServer : IDisposable
             HttpListenerContext ctx;
             try { ctx = await _listener.GetContextAsync().ConfigureAwait(false); }
             catch when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
+            // Path and parameter names only: the values hold the authorization code.
+            AppLog.Info($"sign-in callback on port {Port}: {ctx.Request.Url?.AbsolutePath} [{string.Join(",", ctx.Request.QueryString.AllKeys)}]");
             if (ctx.Request.Url?.AbsolutePath != _path)
             {
                 ctx.Response.StatusCode = 404;

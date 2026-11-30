@@ -191,7 +191,9 @@ public sealed class AddAccountView : ILoginUi
         try
         {
             var login = ProviderCatalog.Login(_kind, _host.Http, _variant);
+            AppLog.Info($"{_kind.Id()} sign-in started");
             var result = await login.LoginAsync(this, _cts.Token);
+            AppLog.Info($"{_kind.Id()} sign-in succeeded");
             IsBusy = false;
             await _ui.InvokeAsync(() =>
             {
@@ -202,6 +204,7 @@ public sealed class AddAccountView : ILoginUi
         catch (Exception e) when (e is OperationCanceledException || (e is LoginException && e.Message == LoginException.Cancelled().Message))
         {
             IsBusy = false;
+            AppLog.Info($"{_kind.Id()} sign-in cancelled");
         }
         catch (Exception e)
         {
