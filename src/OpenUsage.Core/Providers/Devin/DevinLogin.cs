@@ -34,9 +34,9 @@ public sealed class DevinLogin(IHttp http) : IProviderLogin
         var authorize = new Uri(AuthorizeUrl + "?" + string.Join("&", query.Select(q => $"{HttpUtility.UrlEncode(q.Item1)}={HttpUtility.UrlEncode(q.Item2)}")));
         await ui.ShowBrowserAsync(authorize, false).ConfigureAwait(false);
         BrowserLauncher.Open(authorize);
-        var callback = await server.WaitAsync(ct).ConfigureAwait(false);
-        if (callback.TryGetValue("error", out var error)) throw new LoginException($"Authorization failed: {error}");
+        var callback = await server.WaitAsync(state, ct).ConfigureAwait(false);
         if (!callback.TryGetValue("state", out var gotState) || gotState != state) throw LoginException.InvalidState();
+        if (callback.TryGetValue("error", out var error)) throw new LoginException($"Authorization failed: {OAuthResponses.SafeError(error)}");
         if (!callback.TryGetValue("code", out var code) || code.Length == 0) throw new LoginException("The sign-in callback request was invalid.");
 
         var exchange = await _http.SendAsync(HttpRequestSpec.PostJson(TokenUrl, new Dictionary<string, string>

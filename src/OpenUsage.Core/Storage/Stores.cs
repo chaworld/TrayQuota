@@ -16,9 +16,31 @@ public static class AppPaths
             var home = Environment.GetEnvironmentVariable("OPENUSAGE_HOME");
             var root = !string.IsNullOrWhiteSpace(home) ? home
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenUsage");
-            Directory.CreateDirectory(root);
+            if (!Directory.Exists(root)) CreatePrivate(root);
             return root;
         }
+    }
+
+    /// A new data folder is readable only by this user (plus SYSTEM and Administrators), whatever its parent
+    /// allows: OPENUSAGE_HOME may point somewhere shared, like C:\OpenUsage, where other users could otherwise read
+    /// the account list or redirect a provider by editing it. Files and subfolders inherit this.
+    private static void CreatePrivate(string path)
+    {
+        if (!OperatingSystem.IsWindows()) { Directory.CreateDirectory(path); return; }
+        var acl = new System.Security.AccessControl.DirectorySecurity();
+        acl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        const System.Security.AccessControl.InheritanceFlags inherit =
+            System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit;
+        foreach (var who in new System.Security.Principal.IdentityReference[]
+                 {
+                     System.Security.Principal.WindowsIdentity.GetCurrent().User!,
+                     new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.LocalSystemSid, null),
+                     new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid, null),
+                 })
+            acl.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(who,
+                System.Security.AccessControl.FileSystemRights.FullControl, inherit,
+                System.Security.AccessControl.PropagationFlags.None, System.Security.AccessControl.AccessControlType.Allow));
+        acl.CreateDirectory(path);
     }
 
     public static string File(string name) => Path.Combine(Root, name);

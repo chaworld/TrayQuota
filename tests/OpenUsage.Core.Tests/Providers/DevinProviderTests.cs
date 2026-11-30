@@ -127,27 +127,63 @@ public class DevinProviderTests
     }
 
     [Fact]
-    public async Task Login_WithAWrongState_IsRefused()
+    public async Task Login_IgnoresForgedCallbacks_AndFinishesWithTheRealOne()
     {
-        var http = new FakeHttp();
-        var ui = new CallbackUi(url => $"{System.Web.HttpUtility.ParseQueryString(url.Query)["redirect_uri"]}?code=c&state=forged");
+        var http = new FakeHttp()
+            .On(DevinLogin.TokenUrl, 200, """{"token":"raw-token"}""")
+            .On(DevinUsageClient.DefaultApiServerUrl, 200, Max);
+        var statuses = new List<int>();
+        var ui = new CallbackUi(url =>
+        {
+            var q = System.Web.HttpUtility.ParseQueryString(url.Query);
+            var redirect = q["redirect_uri"];
+            return
+            [
+                $"{redirect}?code=forged&state=wrong",
+                $"{redirect}?error=Paste%20your%20key%20at%20evil.example",
+                $"{redirect}?code=the-code&state={q["state"]}",
+            ];
+        }, statuses);
         BrowserLauncher.Open = _ => { };
 
-        await Assert.ThrowsAsync<LoginException>(() => new DevinLogin(http).LoginAsync(ui, default));
+        var result = await new DevinLogin(http).LoginAsync(ui, default).WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Empty(http.Requests);
+        Assert.Equal("dev@example.com", result.Label);
+        Assert.Equal("the-code", (string)JsonNode.Parse(http.Requests[0].Body!)!["code"]!);
+        Assert.Equal([400, 400, 200], statuses);
     }
 
-    /// Plays the browser: when told to open the sign-in page it calls the redirect the page was given.
-    private sealed class CallbackUi(Func<Uri, string> callback) : ILoginUi
+    [Fact]
+    public async Task Login_ShowsOnlyAPlainOAuthErrorCode()
     {
+        var ui = new CallbackUi(url =>
+        {
+            var q = System.Web.HttpUtility.ParseQueryString(url.Query);
+            return [$"{q["redirect_uri"]}?error=Go%20to%20evil.example%0Afake%20log&state={q["state"]}"];
+        });
+        BrowserLauncher.Open = _ => { };
+
+        var e = await Assert.ThrowsAsync<LoginException>(() => new DevinLogin(new FakeHttp()).LoginAsync(ui, default).WaitAsync(TimeSpan.FromSeconds(10)));
+
+        Assert.Equal("Authorization failed: unknown_error", e.Message);
+    }
+
+    /// Plays the browser: when told to open the sign-in page it calls the redirects the page was given, in order.
+    private sealed class CallbackUi(Func<Uri, string[]> callbacks, List<int>? statuses = null) : ILoginUi
+    {
+        public CallbackUi(Func<Uri, string> callback) : this(url => [callback(url)]) { }
+
         public Task ShowBrowserAsync(Uri url, bool acceptsPastedCode)
         {
-            var target = callback(url);
+            var targets = callbacks(url);
             _ = Task.Run(async () =>
             {
                 using var client = new HttpClient();
-                try { await client.GetAsync(target); } catch (HttpRequestException) { }
+                foreach (var target in targets)
+                {
+                    try { var r = await client.GetAsync(target); lock (targets) statuses?.Add((int)r.StatusCode); }
+                    catch (HttpRequestException) { }
+                }
             });
             return Task.CompletedTask;
         }

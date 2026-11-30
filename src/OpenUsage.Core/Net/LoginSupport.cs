@@ -53,8 +53,10 @@ public sealed class LoopbackServer : IDisposable
 
     public string RedirectUri(string host = "localhost") => $"http://{host}:{Port}{_path}";
 
-    /// Waits for the redirect and returns its query parameters, after answering the browser with a short page.
-    public async Task<IReadOnlyDictionary<string, string>> WaitAsync(CancellationToken ct)
+    /// Waits for the redirect that carries xpectedState and returns its query parameters, after answering the
+    /// browser with a short page. Requests from other machines, other paths or without the right state are refused
+    /// and the wait goes on, so a stray or hostile request can't end the sign-in.
+    public async Task<IReadOnlyDictionary<string, string>> WaitAsync(string expectedState, CancellationToken ct)
     {
         using var reg = ct.Register(() => { try { _listener.Stop(); } catch { } });
         while (true)
@@ -64,6 +66,12 @@ public sealed class LoopbackServer : IDisposable
             catch when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
             // Path and parameter names only: the values hold the authorization code.
             AppLog.Info($"sign-in callback on port {Port}: {ctx.Request.Url?.AbsolutePath} [{string.Join(",", ctx.Request.QueryString.AllKeys)}]");
+            // http://localhost:port/ listens on every interface; only this machine may answer.
+            if (ctx.Request.RemoteEndPoint is not { } remote || !IPAddress.IsLoopback(remote.Address))
+            {
+                ctx.Response.Abort();
+                continue;
+            }
             if (ctx.Request.Url?.AbsolutePath != _path)
             {
                 ctx.Response.StatusCode = 404;
@@ -72,6 +80,13 @@ public sealed class LoopbackServer : IDisposable
             }
             var q = HttpUtility.ParseQueryString(ctx.Request.Url.Query);
             var dict = q.AllKeys.Where(k => k != null).ToDictionary(k => k!, k => q[k] ?? "");
+            if (!dict.TryGetValue("state", out var state) || state != expectedState)
+            {
+                AppLog.Warn($"sign-in callback on port {Port} ignored: wrong or missing state");
+                ctx.Response.StatusCode = 400;
+                ctx.Response.Close();
+                continue;
+            }
             var ok = !dict.ContainsKey("error");
             var html = Encoding.UTF8.GetBytes(
                 $"<html><body style='font-family:Segoe UI;text-align:center;padding-top:80px'><h2>{(ok ? "Signed in to OpenUsage" : "Sign-in failed")}</h2><p>You can close this tab.</p></body></html>");
@@ -152,6 +167,11 @@ public static class OAuthResponses
         return new OAuthGrant(access, refresh, exp);
     }
 
+    /// An OAuth `error` value fit to show: a plain code like access_denied, else a generic word, so a forged
+    /// callback can't put its own text in the UI or the log.
+    public static string SafeError(string? error) =>
+        error != null && System.Text.RegularExpressions.Regex.IsMatch(error, "^[a-z0-9_.-]{1,64}$") ? error : "unknown_error";
+
     /// The OAuth `error` code in a JSON body, like invalid_grant.
     public static string? ErrorCode(HttpResult r) => (r.Json() as JsonObject)?["error"] is JsonValue e && e.TryGetValue<string>(out var s) ? s : null;
 
@@ -174,14 +194,14 @@ public static class OAuthResponses
         {
             var q = HttpUtility.ParseQueryString(url.Query);
             var st = q["state"];
-            if (st != null && st != expectedState) throw LoginException.InvalidState();
+            if (st != expectedState) throw LoginException.InvalidState();
             return q["code"] ?? throw new LoginException("The authorization code was invalid.");
         }
+        // code#state (Claude's page) must carry this sign-in's state; a bare code is accepted like upstream does.
         var hash = value.IndexOf('#');
         if (hash >= 0)
         {
-            var st = value[(hash + 1)..];
-            if (st.Length > 0 && st != expectedState) throw LoginException.InvalidState();
+            if (value[(hash + 1)..] != expectedState) throw LoginException.InvalidState();
             value = value[..hash];
         }
         if (value.Length == 0) throw new LoginException("The authorization code was invalid.");

@@ -61,7 +61,9 @@ public sealed class NetHttp : IHttp
         var handler = new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
-            AllowAutoRedirect = true,
+            // Redirects are followed by hand (SendAsync): .NET's own following keeps hand-set Cookie headers and,
+            // on 307/308, the body (refresh tokens, API keys) when the redirect leads to another host.
+            AllowAutoRedirect = false,
             Proxy = proxy,
             UseProxy = proxy != null,
         };
@@ -69,7 +71,30 @@ public sealed class NetHttp : IHttp
         _client.DefaultRequestHeaders.UserAgent.ParseAdd("OpenUsage-Windows/0.1");
     }
 
+    /// Follows up to 5 redirects, only to the same scheme and host; a redirect anywhere else is returned as is.
+    /// 303, and 301/302 after a POST, continue as a GET without the body, like browsers do.
     public async Task<HttpResult> SendAsync(HttpRequestSpec request, CancellationToken ct = default)
+    {
+        for (var hop = 0; ; hop++)
+        {
+            var result = await SendOnceAsync(request, ct).ConfigureAwait(false);
+            if (hop == 5 || result.Status is not (301 or 302 or 303 or 307 or 308) || result.Header("location") is not { } location
+                || !Uri.TryCreate(request.Url, location, out var next)
+                || next.Scheme != request.Url.Scheme || !SameSite(next.Host, request.Url.Host) || next.Port != request.Url.Port)
+                return result;
+            var asGet = result.Status == 303 || (result.Status is 301 or 302 && request.Method == "POST");
+            request = asGet ? request with { Method = "GET", Url = next, Body = null } : request with { Url = next };
+        }
+    }
+
+    /// The same host, or its www. twin (cursor.com ↔ www.cursor.com).
+    private static bool SameSite(string a, string b)
+    {
+        static string Bare(string h) => h.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? h[4..] : h;
+        return string.Equals(Bare(a), Bare(b), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<HttpResult> SendOnceAsync(HttpRequestSpec request, CancellationToken ct)
     {
         using var msg = new HttpRequestMessage(new HttpMethod(request.Method), request.Url);
         string? contentType = null;

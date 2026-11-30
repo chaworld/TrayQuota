@@ -15,7 +15,9 @@ public sealed record GitHubDomain(string? Enterprise)
     public string? Saved => Enterprise;
     public string Host => Enterprise ?? "github.com";
 
-    public static GitHubDomain FromSaved(string? domain) => domain == null ? GitHub : new GitHubDomain(domain);
+    /// The saved domain, checked again: accounts.json is plain text, and the GitHub token goes to this host.
+    public static GitHubDomain FromSaved(string? domain) => domain == null ? GitHub
+        : Parse(domain) ?? throw new ProviderException(ProviderErrorKind.RequestFailed, "This account's GitHub domain isn't valid. Remove the account and add it again.");
 
     /// Reads a typed or pasted address. It trims and lowercases it and drops the scheme and path, so a pasted
     /// link works. Blank or github.com is github.com, and a bare name is {name}.ghe.com. Any other address is

@@ -90,7 +90,7 @@ internal static class OAuthKit
         BrowserLauncher.Open(url);
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var callback = server.WaitAsync(linked.Token);
+        var callback = server.WaitAsync(pkce.State, linked.Token);
         var pasted = ui.NextPastedCodeAsync(linked.Token);
         var first = await Task.WhenAny(callback, pasted).ConfigureAwait(false);
         linked.Cancel();
@@ -101,7 +101,7 @@ internal static class OAuthKit
             return OAuthResponses.CodeFromPasted(await pasted.ConfigureAwait(false), pkce.State);
         var q = await callback.ConfigureAwait(false);
         if (!q.TryGetValue("state", out var st) || st != pkce.State) throw LoginException.InvalidState();
-        if (q.TryGetValue("error", out var err)) throw new LoginException($"Authorization failed: {err}");
+        if (q.TryGetValue("error", out var err)) throw new LoginException($"Authorization failed: {OAuthResponses.SafeError(err)}");
         if (!q.TryGetValue("code", out var code) || code.Length == 0) throw new LoginException("The sign-in callback request was invalid.");
         return code;
     }
