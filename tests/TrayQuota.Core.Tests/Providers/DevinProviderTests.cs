@@ -150,7 +150,8 @@ public class DevinProviderTests
 
         Assert.Equal("dev@example.com", result.Label);
         Assert.Equal("the-code", (string)JsonNode.Parse(http.Requests[0].Body!)!["code"]!);
-        Assert.Equal([400, 400, 200], statuses);
+        // The browser reads the real callback's answer after the login already finished, so only the forged two are certain here.
+        lock (statuses) Assert.Equal([400, 400], statuses.Take(2));
     }
 
     [Fact]
@@ -181,7 +182,7 @@ public class DevinProviderTests
                 using var client = new HttpClient();
                 foreach (var target in targets)
                 {
-                    try { var r = await client.GetAsync(target); lock (targets) statuses?.Add((int)r.StatusCode); }
+                    try { var r = await client.GetAsync(target); lock (statuses ?? new()) statuses?.Add((int)r.StatusCode); }
                     catch (HttpRequestException) { }
                 }
             });
