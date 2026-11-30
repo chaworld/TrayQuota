@@ -122,6 +122,7 @@ public class CliTests
 }
 
 [Collection("AppHome")]
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public class CredentialVaultTests
 {
     [Fact]

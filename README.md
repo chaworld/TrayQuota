@@ -10,7 +10,7 @@ Claude, ChatGPT/Codex, Cursor, Amp, Antigravity, GitHub Copilot (personal and or
 
 ## Features
 
-- **Tray icon**: shows the most urgent limit's remaining percentage, colored by your Warning/Critical thresholds. The tooltip lists the top N items. Left-click toggles the panel; right-click opens Open / Refresh / Settings / Quit.
+- **Tray icon**: shows the most urgent limit's remaining percentage, colored by your Warning/Critical thresholds. As upstream, the percentage only appears while something is Running Out unless Settings → Display → *Always Show in Tray* is on. The tooltip lists the top N items. Left-click toggles the panel; right-click opens Open / Refresh / Settings / Quit.
 - **Panel**:
   - *Priority* (Pinned, Running Out, Use It or Lose It, All Clear, Needs Attention, Used Up).
   - *All Usage*: provider → account → metric rows, with pace marks and used/left plus countdown/absolute toggles.
