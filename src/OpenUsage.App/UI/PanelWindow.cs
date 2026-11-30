@@ -49,7 +49,7 @@ public sealed class PanelWindow : Window
         _frame.CornerRadius = new CornerRadius(12);
         _frame.BorderThickness = new Thickness(1);
         Content = _frame;
-        Deactivated += (_, _) => { if (_adding == null || !_adding.IsBusy) HidePanel(); };
+        Deactivated += (_, _) => { if (!StaysOpen && (_adding == null || !_adding.IsBusy)) HidePanel(); };
         PreviewKeyDown += OnKey;
         SourceInitialized += (_, _) => ScreenCapture.Exclude(this, _host.Settings.Value.PrivacyMode);
         host.Updated += () => { if (IsVisible) Render(); };
@@ -123,6 +123,9 @@ public sealed class PanelWindow : Window
         _adding = null;
         Render();
     }
+
+    /// --stay: the panel doesn't hide when it loses focus (demos, screenshots).
+    public bool StaysOpen { get; set; }
 
     public void ShowTab(DefaultTab tab) { _tab = tab; _screen = Screen.Dashboard; Render(); }
 

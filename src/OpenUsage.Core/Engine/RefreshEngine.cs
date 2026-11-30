@@ -262,10 +262,10 @@ public sealed class RefreshEngine
             Account = rt.Account, Http = _http, Credentials = rt.Credentials, State = rt.State, OAuth = rt.OAuth,
             Now = _now, Forced = forced, LastSnapshot = Snapshot(rt.Account.CardId),
         };
-        var read = rt.Provider.ReadAsync(ctx, deadline.Token);
         var timer = Task.Delay(_timeout, ct);
         try
         {
+            var read = Task.Run(() => rt.Provider.ReadAsync(ctx, deadline.Token), CancellationToken.None);
             var first = await Task.WhenAny(read, timer).ConfigureAwait(false);
             if (first != read)
             {

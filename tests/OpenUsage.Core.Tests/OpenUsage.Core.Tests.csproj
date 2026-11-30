@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\OpenUsage.Core\OpenUsage.Core.csproj" />
+    <ProjectReference Include="..\..\src\OpenUsage.Cli\OpenUsage.Cli.csproj" />
   </ItemGroup>
 
 </Project>

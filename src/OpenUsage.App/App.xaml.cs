@@ -25,7 +25,11 @@ public partial class App : Application
             ex.Handled = true;
         };
         _host = new AppHost(demo);
-        if (demo || e.Args.Contains("--show")) _host.Panel.ShowScreen(UI.Screen.Dashboard);
+        _host.Panel.StaysOpen = e.Args.Contains("--stay");
+        var screen = e.Args.FirstOrDefault(a => a.StartsWith("--screen="))?[9..];
+        if (e.Args.FirstOrDefault(a => a.StartsWith("--tab="))?[6..] == "all") _host.Panel.ShowTab(Core.Storage.DefaultTab.AllUsage);
+        if (Enum.TryParse<UI.Screen>(screen, true, out var s)) _host.Panel.ShowScreen(s);
+        else if (demo || e.Args.Contains("--show")) _host.Panel.ShowScreen(UI.Screen.Dashboard);
     }
 
     protected override void OnExit(ExitEventArgs e)
