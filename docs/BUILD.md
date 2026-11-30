@@ -3,27 +3,27 @@
 Requires the .NET 8 SDK on Windows.
 
 ```powershell
-dotnet build OpenUsage.sln -c Release
+dotnet build TrayQuota.sln -c Release
 dotnet test
 .\publish.ps1
 ```
 
-`publish.ps1` produces a self-contained single-file build in `dist\OpenUsage\`:
+`publish.ps1` produces a self-contained single-file build in `dist\TrayQuota\`:
 
 | Path | What |
 |---|---|
-| `OpenUsage.exe` | Tray app |
-| `cli\openusage.exe` | Command-line tool |
+| `TrayQuota.exe` | Tray app |
+| `cli\trayquota.exe` | Command-line tool |
 
 `.\publish.ps1 -FrameworkDependent` makes a much smaller build that needs the .NET 8 Desktop Runtime.
 
 ## Demo mode
 
 ```powershell
-.\dist\OpenUsage\OpenUsage.exe --demo
+.\dist\TrayQuota\TrayQuota.exe --demo
 ```
 
-Fake accounts in `%TEMP%\openusage-demo`, no network calls. It runs beside a normal instance.
+Fake accounts in `%TEMP%\trayquota-demo`, no network calls. It runs beside a normal instance.
 
 | Flag | Effect |
 |---|---|
@@ -37,10 +37,10 @@ Fake accounts in `%TEMP%\openusage-demo`, no network calls. It runs beside a nor
 
 | Project | What |
 |---|---|
-| `src/OpenUsage.Core` | Providers, refresh engine, storage, dashboard logic, zh-TW display strings. No UI. |
-| `src/OpenUsage.App` | WPF panel, tray icon, hotkey, notifications |
-| `src/OpenUsage.Cli` | `openusage` command |
-| `tests/OpenUsage.Core.Tests` | xUnit tests for Core |
+| `src/TrayQuota.Core` | Providers, refresh engine, storage, dashboard logic, zh-TW display strings. No UI. |
+| `src/TrayQuota.App` | WPF panel, tray icon, hotkey, notifications |
+| `src/TrayQuota.Cli` | `trayquota` command |
+| `tests/TrayQuota.Core.Tests` | xUnit tests for Core |
 
 Core keeps metric names and messages in English because they are data (snapshot keys, CLI JSON). The app
 translates them when it shows them (`Localization/Zh*.cs`).

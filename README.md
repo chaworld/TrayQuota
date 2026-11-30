@@ -1,4 +1,6 @@
-# OpenUsage for Windows
+<img src="assets/icon-256.png" alt="" width="72" align="left">
+
+# TrayQuota
 
 **繁體中文** · [English](#english)
 
@@ -15,12 +17,14 @@
 
 ## 安裝
 
-1. 到 [Releases](../../releases/latest) 下載 `OpenUsage-win-x64.zip`。
-2. 解壓縮到任一資料夾(例如 `%LOCALAPPDATA%\Programs\OpenUsage`)。
-3. 執行 `OpenUsage.exe`,圖示會出現在右下角系統匣。看不到的話,點工作列的 **^** 把它拖出來常駐。
+1. 到 [Releases](../../releases/latest) 下載 `TrayQuota-win-x64.zip`。
+2. 解壓縮到任一資料夾(例如 `%LOCALAPPDATA%\Programs\TrayQuota`)。
+3. 執行 `TrayQuota.exe`,圖示會出現在右下角系統匣。看不到的話,點工作列的 **^** 把它拖出來常駐。
 
 執行檔沒有程式碼簽章,第一次開啟時 Windows SmartScreen 可能會擋下:點「其他資訊」→「仍要執行」。
 需要 Windows 10 或 11(x64),不必另外安裝 .NET。
+
+從舊版(OpenUsage for Windows)升級:先結束舊版,再開啟 TrayQuota,帳號與設定會自動從 `%APPDATA%\OpenUsage` 搬到新位置。
 
 ## 支援的服務
 
@@ -39,7 +43,7 @@
 - **Z.ai**:工作階段、每週、網頁搜尋、額度重置
 
 在面板的「帳號」頁新增帳號:瀏覽器登入、裝置代碼,或貼上 API 金鑰。同一個服務可以加多個帳號。
-OpenUsage 不會讀取其他工具的憑證、檔案或記錄。
+TrayQuota 不會讀取其他工具的憑證、檔案或記錄。
 
 ## 功能
 
@@ -53,7 +57,7 @@ OpenUsage 不會讀取其他工具的憑證、檔案或記錄。
 - **開機自動啟動**、**淺色 / 深色 / 跟隨系統**、**12 / 24 小時制**。
 - **隱私模式**:面板不會出現在截圖、錄影與螢幕分享中。
 - **Proxy**:透過 SOCKS5、HTTP 或 HTTPS 代理連線。
-- **命令列**:`openusage` 以 JSON 輸出最近一次讀到的用量,方便給腳本或 AI 代理使用(設定 → 進階 → 命令列 →「將 openusage 加入 PATH」)。
+- **命令列**:`trayquota` 以 JSON 輸出最近一次讀到的用量,方便給腳本或 AI 代理使用(設定 → 進階 → 命令列 →「將 trayquota 加入 PATH」)。
 - **輕量**:面板收起時只佔幾 MB 記憶體。
 
 ### 鍵盤
@@ -68,23 +72,23 @@ OpenUsage 不會讀取其他工具的憑證、檔案或記錄。
 
 ## 資料與隱私
 
-所有資料都在本機 `%APPDATA%\OpenUsage`:
+所有資料都在本機 `%APPDATA%\TrayQuota`:
 
 | 檔案 | 內容 |
 |---|---|
 | `accounts.json` | 帳號清單 |
 | `snapshots.json` | 只有用量數字,沒有權杖 |
 | `credentials\*.bin` | 權杖與金鑰,以 Windows DPAPI 加密,只有你的 Windows 帳號能解開 |
-| `logs\openusage.log` | 記錄檔,不會寫入權杖或回應內容 |
+| `logs\trayquota.log` | 記錄檔,不會寫入權杖或回應內容 |
 
-OpenUsage 只會連到你新增的服務,不會收集使用資料。
+TrayQuota 只會連到你新增的服務,不會收集使用資料。
 
 ## 命令列
 
 ```text
-openusage                 所有帳號的用量(JSON)
-openusage claude          只看某個服務或帳號
-openusage -h | -v         說明 / 版本
+trayquota                 所有帳號的用量(JSON)
+trayquota claude          只看某個服務或帳號
+trayquota -h | -v         說明 / 版本
 ```
 
 命令列只讀取 App 最近一次抓到的資料,不會自己登入或重新整理。結束代碼:`0` 成功、`2` 參數錯誤、`4` 還沒有資料。
@@ -103,7 +107,7 @@ openusage -h | -v         說明 / 版本
 
 <a id="english"></a>
 
-# OpenUsage for Windows (English)
+# TrayQuota (English)
 
 Track your AI coding plans from the Windows notification area.
 
@@ -113,18 +117,20 @@ See how much of each AI plan you've used: session and weekly limits, credits, an
 
 ## Installation
 
-1. Download `OpenUsage-win-x64.zip` from [Releases](../../releases/latest).
-2. Unzip it anywhere, for example `%LOCALAPPDATA%\Programs\OpenUsage`.
-3. Run `OpenUsage.exe`. Its icon appears in the notification area; drag it out of the **^** overflow to keep it visible.
+1. Download `TrayQuota-win-x64.zip` from [Releases](../../releases/latest).
+2. Unzip it anywhere, for example `%LOCALAPPDATA%\Programs\TrayQuota`.
+3. Run `TrayQuota.exe`. Its icon appears in the notification area; drag it out of the **^** overflow to keep it visible.
 
 The executable isn't code-signed, so SmartScreen may stop it the first time: click **More info → Run anyway**.
 Requires Windows 10 or 11 (x64). No .NET install needed.
+
+Upgrading from the earlier OpenUsage for Windows build: quit it first, then start TrayQuota. Accounts and settings move over from `%APPDATA%\OpenUsage` automatically.
 
 ## Supported providers
 
 Claude, ChatGPT / Codex, Cursor, Amp, Antigravity, GitHub Copilot (including organization billing and GHE.com), Devin, Grok, Muse, Ollama, OpenCode, OpenRouter, and Z.ai.
 
-Add accounts from the panel's Accounts screen: browser sign-in, device code, or a pasted API key. You can add several accounts per provider. OpenUsage never reads other tools' credentials, files, or logs.
+Add accounts from the panel's Accounts screen: browser sign-in, device code, or a pasted API key. You can add several accounts per provider. TrayQuota never reads other tools' credentials, files, or logs.
 
 ## Features
 
@@ -138,14 +144,14 @@ Add accounts from the panel's Accounts screen: browser sign-in, device code, or 
 - **Launch at login**, **light / dark / system theme**, **12 / 24-hour clock**.
 - **Privacy mode.** Keeps the panel out of screenshots, recordings, and screen shares.
 - **Proxy.** SOCKS5, HTTP, or HTTPS proxy.
-- **Command line.** `openusage` prints your latest usage as JSON for scripts and agents.
+- **Command line.** `trayquota` prints your latest usage as JSON for scripts and agents.
 - **Lightweight.** A few MB of memory while the panel is closed.
 
 Keyboard: `Ctrl+Alt+U` toggle, `Ctrl+R` refresh, `Ctrl+,` settings, `Esc` back / close, `Ctrl+Q` quit.
 
 ## Data and privacy
 
-Everything stays in `%APPDATA%\OpenUsage`. Tokens and keys are encrypted with Windows DPAPI for your user account. Snapshots hold usage numbers only, and the log never contains tokens or response bodies. OpenUsage only talks to the providers you add and collects no analytics.
+Everything stays in `%APPDATA%\TrayQuota`. Tokens and keys are encrypted with Windows DPAPI for your user account. Snapshots hold usage numbers only, and the log never contains tokens or response bodies. TrayQuota only talks to the providers you add and collects no analytics.
 
 ## License
 
