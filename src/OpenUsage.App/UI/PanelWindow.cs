@@ -101,7 +101,7 @@ public sealed class PanelWindow : Window
     {
         Hide();
         _hiddenAt = DateTime.UtcNow;
-        if (_screen is Screen.AccountDetail or Screen.AddAccount) { _screen = Screen.Accounts; _adding = null; }
+        if (_screen is Screen.AccountDetail or Screen.AddAccount) { _screen = Screen.Accounts; _adding?.Cancel(); _adding = null; }
     }
 
     private void OnKey(object sender, KeyEventArgs e)
@@ -135,7 +135,7 @@ public sealed class PanelWindow : Window
 
     public void OpenAccount(Account account) { _detail = account; _screen = Screen.AccountDetail; Render(); }
 
-    public void StartAdding(AddAccountView view) { _adding = view; _screen = Screen.AddAccount; Render(); }
+    public void StartAdding(AddAccountView view) { if (_adding != view) _adding?.Cancel(); _adding = view;_screen = Screen.AddAccount; Render(); }
 
     public void Render()
     {
