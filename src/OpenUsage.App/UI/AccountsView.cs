@@ -207,7 +207,10 @@ public sealed class AddAccountView : ILoginUi
         {
             IsBusy = false;
             var message = e is LoginException or ProviderException ? e.Message : "Sign-in failed. Try again.";
-            if (e is not LoginException and not ProviderException) AppLog.Error($"{_kind.Id()} sign-in failed: {e.GetType().Name}");
+            // Login and provider messages are our own fixed strings (status codes, OAuth error codes), never tokens.
+            AppLog.Error(e is LoginException or ProviderException
+                ? $"{_kind.Id()} sign-in failed: {e.Message}"
+                : $"{_kind.Id()} sign-in failed: {e.GetType().Name}: {e.Message}");
             Show(() => Failed(message));
         }
     }

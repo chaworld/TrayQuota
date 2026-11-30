@@ -49,7 +49,10 @@ public sealed class PanelWindow : Window
         _frame.CornerRadius = new CornerRadius(12);
         _frame.BorderThickness = new Thickness(1);
         Content = _frame;
-        Deactivated += (_, _) => { if (!StaysOpen && (_adding == null || !_adding.IsBusy)) HidePanel(); };
+        // A panel kept open (--stay, or a sign-in waiting on the browser) drops below other windows when it
+        // loses focus, so the browser and everything else stay usable; it comes back on top when activated.
+        Deactivated += (_, _) => { if (!StaysOpen && (_adding == null || !_adding.IsBusy)) HidePanel(); else Topmost = false; };
+        Activated += (_, _) => Topmost = true;
         PreviewKeyDown += OnKey;
         SourceInitialized += (_, _) => ScreenCapture.Exclude(this, _host.Settings.Value.PrivacyMode);
         host.Updated += () => { if (IsVisible) Render(); };
@@ -68,6 +71,7 @@ public sealed class PanelWindow : Window
     public void Toggle()
     {
         // A click on the tray icon deactivates the panel first; don't reopen it from that same click.
+        if (IsVisible && !Topmost) { Topmost = true; Activate(); return; }
         if (IsVisible) { HidePanel(); return; }
         if ((DateTime.UtcNow - _hiddenAt).TotalMilliseconds < 250) return;
         ShowPanel();

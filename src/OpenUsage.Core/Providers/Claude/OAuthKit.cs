@@ -47,7 +47,11 @@ internal static class OAuthKit
     /// A sign-in token answer; non-2xx is a failed sign-in.
     public static TokenFields LoginToken(HttpResult r)
     {
-        if (!r.IsSuccess) throw LoginException.Failed(r.Status);
+        if (!r.IsSuccess)
+        {
+            AppLog.Error($"sign-in token exchange answered {r.Status} ({ErrorCode(r) ?? "no error code"})");
+            throw LoginException.Failed(r.Status);
+        }
         return Fields(r.Body) ?? throw LoginException.Invalid();
     }
 
