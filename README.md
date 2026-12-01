@@ -26,8 +26,6 @@
 
 想自己從原始碼建置(`git clone` 後用 .NET 8 SDK 編譯),見 [docs/BUILD.md](docs/BUILD.md)。
 
-從舊版(OpenUsage for Windows)升級:先結束舊版,再開啟 TrayQuota,帳號與設定會自動從 `%APPDATA%\OpenUsage` 搬到新位置。
-
 ## 支援的服務
 
 - **Claude**:工作階段、每週、各模型上限、額外用量、額度重置

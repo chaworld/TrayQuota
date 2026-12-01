@@ -21,8 +21,6 @@ Requires Windows 10 or 11 (x64). No .NET install needed.
 
 To build it yourself (`git clone`, then compile with the .NET 8 SDK), see [docs/BUILD.md](docs/BUILD.md).
 
-Upgrading from the earlier OpenUsage for Windows build: quit it first, then start TrayQuota. Accounts and settings move over from `%APPDATA%\OpenUsage` automatically.
-
 ## Supported providers
 
 Claude, ChatGPT / Codex, Cursor, Amp, Antigravity, GitHub Copilot (including organization billing and GHE.com), Devin, Grok, Muse, Ollama, OpenCode, OpenRouter, and Z.ai.
