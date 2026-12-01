@@ -8,7 +8,7 @@ namespace TrayQuota.Core.Providers.Claude;
 /// A token endpoint answer.
 internal sealed record TokenFields(string AccessToken, string? RefreshToken, double? ExpiresIn, string? IdToken)
 {
-    public DateTimeOffset? ExpiresAt(DateTimeOffset now) => ExpiresIn is { } s ? now.AddSeconds(s) : null;
+    public DateTimeOffset? ExpiresAt(DateTimeOffset now) => ExpiresIn is { } s ? ServerTime.After(now, s) : null;
 
     public OAuthTokens ToTokens(DateTimeOffset now, Dictionary<string, string>? extras = null) =>
         new(AccessToken, RefreshToken, ExpiresAt(now), extras ?? new Dictionary<string, string>());

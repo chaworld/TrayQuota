@@ -55,6 +55,7 @@ public interface IHttp
 public sealed class NetHttp : IHttp
 {
     private readonly HttpClient _client;
+    public const int MaxResponseBytes = 8 * 1024 * 1024;
 
     public NetHttp(IWebProxy? proxy = null)
     {
@@ -67,7 +68,8 @@ public sealed class NetHttp : IHttp
             Proxy = proxy,
             UseProxy = proxy != null,
         };
-        _client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        // Usage answers are a few KB; a cap keeps a broken or hostile endpoint from filling memory.
+        _client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan, MaxResponseContentBufferSize = MaxResponseBytes };
         _client.DefaultRequestHeaders.UserAgent.ParseAdd("TrayQuota/0.1");
     }
 
@@ -75,6 +77,9 @@ public sealed class NetHttp : IHttp
     /// 303, and 301/302 after a POST, continue as a GET without the body, like browsers do.
     public async Task<HttpResult> SendAsync(HttpRequestSpec request, CancellationToken ct = default)
     {
+        // Requests carry tokens and keys: plain http only to this machine.
+        if (request.Url.Scheme != Uri.UriSchemeHttps && !request.Url.IsLoopback)
+            throw new ProviderException(ProviderErrorKind.Unreachable, "Refused to send a request over plain HTTP.");
         for (var hop = 0; ; hop++)
         {
             var result = await SendOnceAsync(request, ct).ConfigureAwait(false);
@@ -167,4 +172,22 @@ public sealed class FakeHttp : IHttp
 
     private static IReadOnlyDictionary<string, string> Lower(IReadOnlyDictionary<string, string>? h) =>
         h == null ? new Dictionary<string, string>() : h.ToDictionary(kv => kv.Key.ToLowerInvariant(), kv => kv.Value);
+}
+
+/// The proxy setting holds only scheme, host and port. WebProxy ignores a user:password in the URL, and the
+/// setting is stored as plain text, so credentials there would do nothing but sit on disk.
+public static class ProxySetting
+{
+    /// The setting without any user:password; HadCredentials tells the caller to warn.
+    public static (string Value, bool HadCredentials) Sanitize(string? raw)
+    {
+        var trimmed = raw?.Trim() ?? "";
+        // Without a scheme ("user:pw@host:8080") the URL parser never sees the user info; drop it by hand.
+        if (!trimmed.Contains("://") && trimmed.LastIndexOf('@') is var at and >= 0)
+            return (trimmed[(at + 1)..], true);
+        if (trimmed.Length == 0 || !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) || uri.UserInfo.Length == 0)
+            return (trimmed, false);
+        var clean = new UriBuilder(uri) { UserName = "", Password = "" }.Uri.GetLeftPart(UriPartial.Authority);
+        return (clean, true);
+    }
 }

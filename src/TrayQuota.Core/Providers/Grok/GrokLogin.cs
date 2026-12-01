@@ -15,7 +15,7 @@ public sealed class GrokLogin(IHttp http) : IProviderLogin
     public async Task<LoginResult> LoginAsync(ILoginUi ui, CancellationToken ct)
     {
         var token = await DeviceAuthorization.RunAsync(_http, ui, ct, "xAI", "https://auth.x.ai/oauth2/device/code", TokenUrl,
-            ClientId, Scopes, "xAI device sign-in failed.").ConfigureAwait(false);
+            ClientId, Scopes, "xAI device sign-in failed.", extraSites: ["grok.com"]).ConfigureAwait(false);
         var claims = OAuthResponses.JwtPayload(token.AccessToken);
         var email = ParseKit.Str(claims?["email"]);
         var identity = ParseKit.Str(claims?["sub"]) ?? email;

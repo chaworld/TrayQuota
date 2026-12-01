@@ -17,6 +17,7 @@ public static class AppPaths
             if (!string.IsNullOrWhiteSpace(home))
             {
                 if (!Directory.Exists(home)) CreatePrivate(home);
+                else if (_checkedHome != home) { _checkedHome = home; RestrictIfEmpty(home); }
                 return home;
             }
             return _default ??= DefaultRoot();
@@ -24,6 +25,25 @@ public static class AppPaths
     }
 
     private static string? _default;
+    private static string? _checkedHome;
+
+    /// An existing TRAYQUOTA_HOME gets the private ACL only while it is empty, so a folder the user already keeps
+    /// other things in is never re-permissioned behind their back; a non-empty one that others can read is logged.
+    private static void RestrictIfEmpty(string path)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            var dir = new DirectoryInfo(path);
+            if (!dir.EnumerateFileSystemInfos().Any()) dir.SetAccessControl(PrivateAcl());
+            else if (!dir.GetAccessControl().AreAccessRulesProtected)
+                AppLog.Warn("TRAYQUOTA_HOME inherits its permissions from its parent; other users may be able to read it");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            AppLog.Warn($"could not check the permissions of TRAYQUOTA_HOME: {e.GetType().Name}");
+        }
+    }
 
     /// %APPDATA%\TrayQuota. Builds before the rename kept their data in %APPDATA%\OpenUsage: that folder is moved
     /// over once, and kept in use if it can't be moved (another copy still running), so no account is lost.
@@ -32,7 +52,9 @@ public static class AppPaths
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         var root = Path.Combine(appData, "TrayQuota");
         var legacy = Path.Combine(appData, "OpenUsage");
-        if (!Directory.Exists(root) && Directory.Exists(legacy))
+        // A junction or symlink named OpenUsage would carry the move (and our data) to wherever it points.
+        if (!Directory.Exists(root) && Directory.Exists(legacy) &&
+            !new DirectoryInfo(legacy).Attributes.HasFlag(FileAttributes.ReparsePoint))
         {
             try { Directory.Move(legacy, root); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return legacy; }
@@ -47,6 +69,12 @@ public static class AppPaths
     private static void CreatePrivate(string path)
     {
         if (!OperatingSystem.IsWindows()) { Directory.CreateDirectory(path); return; }
+        PrivateAcl().CreateDirectory(path);
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static System.Security.AccessControl.DirectorySecurity PrivateAcl()
+    {
         var acl = new System.Security.AccessControl.DirectorySecurity();
         acl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
         const System.Security.AccessControl.InheritanceFlags inherit =
@@ -60,7 +88,7 @@ public static class AppPaths
             acl.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(who,
                 System.Security.AccessControl.FileSystemRights.FullControl, inherit,
                 System.Security.AccessControl.PropagationFlags.None, System.Security.AccessControl.AccessControlType.Allow));
-        acl.CreateDirectory(path);
+        return acl;
     }
 
     public static string File(string name) => Path.Combine(Root, name);
@@ -195,7 +223,7 @@ public sealed class CredentialVault
             var plain = ProtectedData.Unprotect(File.ReadAllBytes(path), Entropy, DataProtectionScope.CurrentUser);
             return JsonSerializer.Deserialize<AccountCredential>(plain, Json.Options);
         }
-        catch (Exception e) when (e is CryptographicException or JsonException)
+        catch (Exception e) when (e is CryptographicException or JsonException or IOException or UnauthorizedAccessException)
         {
             AppLog.Error($"credential for {id:N} could not be read: {e.GetType().Name}");
             return null;
@@ -214,7 +242,15 @@ public sealed class CredentialVault
     public void Delete(Guid id)
     {
         var path = PathOf(id);
-        if (File.Exists(path)) File.Delete(path);
+        // The .tmp is a whole encrypted copy left behind if a save was cut short.
+        foreach (var file in new[] { path, path + ".tmp" })
+        {
+            try { File.Delete(file); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Error($"credential file for {id:N} could not be deleted: {e.GetType().Name}");
+            }
+        }
     }
 
     public ICredentialAccess For(Guid id) => new VaultAccess(this, id);

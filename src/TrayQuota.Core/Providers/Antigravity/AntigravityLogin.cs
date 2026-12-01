@@ -12,7 +12,8 @@ public sealed class AntigravityLogin(IHttp http) : IProviderLogin
 
     /// Google OAuth "installed application" client credentials, the pair the Antigravity app ships with.
     /// Google does not treat an installed-app client's "secret" as confidential, and the refresh-token grant
-    /// requires it (same trade-off as upstream).
+    /// requires it (same trade-off as upstream). It identifies the Antigravity app, not this project or any user,
+    /// and grants nothing without the user's own consent and tokens.
     internal const string ClientId = "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com";
     internal const string ClientSecret = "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";
     internal const string TokenUrl = "https://oauth2.googleapis.com/token";
@@ -54,6 +55,6 @@ public sealed class AntigravityLogin(IHttp http) : IProviderLogin
             new("client_id", ClientId), new("client_secret", ClientSecret), new("refresh_token", refreshToken), new("grant_type", "refresh_token"),
         }), ct).ConfigureAwait(false);
         var token = OAuthKit.Renewal(response, ProviderKind.Antigravity);
-        return new OAuthGrant(token.AccessToken, null, now.AddSeconds(token.ExpiresIn ?? 3600));
+        return new OAuthGrant(token.AccessToken, null, ServerTime.After(now, token.ExpiresIn ?? 3600));
     }
 }

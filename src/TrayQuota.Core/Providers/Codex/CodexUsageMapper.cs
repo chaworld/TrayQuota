@@ -79,7 +79,7 @@ internal static class CodexUsageMapper
     private static DateTimeOffset? ResetDate(JsonObject window, DateTimeOffset now)
     {
         if (ProviderJson.Num(window["reset_at"]) is { } at && Math.Abs(at) < 2.5e11) return DateTimeOffset.FromUnixTimeSeconds((long)at);
-        if (ProviderJson.Num(window["reset_after_seconds"]) is { } after) return now.AddSeconds(after);
+        if (ProviderJson.Num(window["reset_after_seconds"]) is { } after) return TrayQuota.Core.Net.ServerTime.After(now, after);
         return null;
     }
 

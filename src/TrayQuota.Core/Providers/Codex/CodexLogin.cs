@@ -48,7 +48,7 @@ public sealed class CodexLogin(IHttp http) : IProviderLogin
         if (deviceAuthId == null || userCode == null) throw LoginException.Invalid();
         await ui.ShowDeviceCodeAsync(userCode, new Uri(DeviceVerifyUrl)).ConfigureAwait(false);
         var interval = ProviderJson.Num(startJson!["interval"]) ?? 5;
-        var (authCode, verifier) = await DeviceCodePoller.PollAsync(TimeSpan.FromSeconds(interval), TimeSpan.FromSeconds(900), async () =>
+        var (authCode, verifier) = await DeviceCodePoller.PollAsync(ServerTime.PollInterval(interval), TimeSpan.FromSeconds(900), async () =>
         {
             var r = await OAuthKit.PostJsonAsync(_http, DevicePollUrl,
                 new Dictionary<string, string> { ["device_auth_id"] = deviceAuthId, ["user_code"] = userCode }, ct).ConfigureAwait(false);

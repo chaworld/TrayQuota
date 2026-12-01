@@ -38,7 +38,7 @@ public sealed record RefreshBackoff(int Failures, DateTimeOffset RetryAt, bool P
         {
             FailureKind.Unreachable or FailureKind.Offline => new(failures, now + RefreshSetting.FailureBackoffBase, false, failure.Message),
             FailureKind.Refused => new(failures + 1, now + Delay(failures + 1), false, failure.Message),
-            _ => new(failures + 1, now + (failure.RetryAfter ?? Delay(failures + 1)), true, failure.Message),
+            _ => new(failures + 1, now + (failure.RetryAfter is { } asked && asked > TimeSpan.Zero ? asked : Delay(failures + 1)), true, failure.Message),
         };
     }
 

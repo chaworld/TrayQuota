@@ -53,6 +53,11 @@ public sealed class AppHost : IDisposable
         Layout = new LayoutStore();
         Settings = new SettingsStore();
         AppLog.Level = Settings.Value.LogLevel;
+        if (!demo && ProxySetting.Sanitize(Settings.Value.Proxy) is { HadCredentials: true } stored)
+        {
+            AppLog.Warn("removed a user name and password from the saved proxy setting; they were never used");
+            Settings.Update(s => s with { Proxy = stored.Value });
+        }
         Http = MakeHttp(Settings.Value.Proxy);
         var memory = new Dictionary<Guid, MemoryCredentials>();
         Engine = demo
@@ -95,7 +100,7 @@ public sealed class AppHost : IDisposable
     private static IHttp MakeHttp(string proxy)
     {
         if (string.IsNullOrWhiteSpace(proxy)) return new NetHttp(null);
-        try { return new NetHttp(new WebProxy(new Uri(proxy.Trim()))); }
+        try { return new NetHttp(new WebProxy(new Uri(ProxySetting.Sanitize(proxy).Value))); }
         catch (UriFormatException) { AppLog.Error("the proxy setting is not a valid URL; connecting directly"); return new NetHttp(null); }
     }
 

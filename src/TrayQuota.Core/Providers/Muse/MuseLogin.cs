@@ -15,7 +15,7 @@ public sealed class MuseLogin(IHttp http) : IProviderLogin
     {
         var token = await DeviceAuthorization.RunAsync(_http, ui, ct, "Meta",
             "https://auth.meta.com/oidc/device/authorization/", "https://auth.meta.com/oidc/device/token/",
-            ClientId, null, "Meta device sign-in was denied.").ConfigureAwait(false);
+            ClientId, null, "Meta device sign-in was denied.", extraSites: ["meta.ai"]).ConfigureAwait(false);
         var account = await new MuseUsageClient(_http).AccountAsync(token.AccessToken, ct).ConfigureAwait(false);
         var email = ParseKit.NilIfEmpty(account.Email?.Trim(' ', '\t'));
         var extras = new Dictionary<string, string>();

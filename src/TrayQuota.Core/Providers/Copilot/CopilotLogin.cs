@@ -48,7 +48,9 @@ public sealed class CopilotLogin(IHttp http) : IProviderLogin
         var token = await DeviceAuthorization.RunAsync(
             "GitHub", domain.WebUrl("/login/device/code").ToString(), domain.WebUrl("/login/oauth/access_token").ToString(),
             ClientId, Scopes, "GitHub device sign-in was denied.", _http, ui, ct,
-            headers: new Dictionary<string, string> { ["User-Agent"] = "TrayQuota" }).ConfigureAwait(false);
+            headers: new Dictionary<string, string> { ["User-Agent"] = "TrayQuota" },
+            // A GHE.com tenant may still send its users to github.com to enter the code.
+            extraSites: ["github.com"]).ConfigureAwait(false);
 
         var profile = await _http.SendAsync(new HttpRequestSpec("GET", domain.ApiUrl("/user"), new Dictionary<string, string>
         {

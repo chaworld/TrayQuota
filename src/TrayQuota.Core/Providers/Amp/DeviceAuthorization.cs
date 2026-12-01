@@ -14,7 +14,7 @@ public static class DeviceAuthorization
     public static async Task<DeviceToken> RunAsync(
         string provider, string startUrl, string tokenUrl, string clientId, string? scopes, string deniedMessage,
         IHttp http, ILoginUi ui, CancellationToken ct,
-        IReadOnlyDictionary<string, string>? headers = null, Uri? verificationPage = null)
+        IReadOnlyDictionary<string, string>? headers = null, Uri? verificationPage = null, IEnumerable<string>? extraSites = null)
     {
         var fields = new List<KeyValuePair<string, string>> { new("client_id", clientId) };
         if (scopes != null) fields.Add(new("scope", scopes));
@@ -32,10 +32,10 @@ public static class DeviceAuthorization
             candidates.Add(new Uri(verificationPage + (string.IsNullOrEmpty(verificationPage.Query) ? "?" : "&") + "user_code=" + Uri.EscapeDataString(userCode)));
         foreach (var key in new[] { "verification_uri_complete", "verification_uri" })
             candidates.Add(PortJson.Str(json[key]) is { } s && Uri.TryCreate(baseUri, s, out var u) ? u : null);
-        var verificationUrl = candidates.FirstOrDefault(u => u is { Scheme: "https", Host.Length: > 0 }) ?? throw LoginException.Invalid();
+        var verificationUrl = candidates.FirstOrDefault(u => VerificationUrl.IsTrusted(u, baseUri, extraSites)) ?? throw LoginException.Invalid();
         await ui.ShowDeviceCodeAsync(userCode, verificationUrl).ConfigureAwait(false);
 
-        return await DeviceCodePoller.PollAsync(TimeSpan.FromSeconds(interval), TimeSpan.FromSeconds(expiresIn), async () =>
+        return await DeviceCodePoller.PollAsync(ServerTime.PollInterval(interval), ServerTime.DeviceLifetime(expiresIn), async () =>
         {
             var response = await http.SendAsync(Form(tokenUrl, [
                 new("client_id", clientId),

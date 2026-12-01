@@ -8,7 +8,7 @@ namespace TrayQuota.Core.Providers.Grok;
 internal sealed record DeviceToken(string AccessToken, string? RefreshToken, double? ExpiresIn, string? OrgId)
 {
     public OAuthTokens Tokens(DateTimeOffset now, Dictionary<string, string> extras) =>
-        new(AccessToken, RefreshToken, ExpiresIn is { } s ? now.AddSeconds(s) : null, extras.Count == 0 ? null : extras);
+        new(AccessToken, RefreshToken, ExpiresIn is { } s ? ServerTime.After(now, s) : null, extras.Count == 0 ? null : extras);
 }
 
 /// Port of upstream's private deviceAuthorization(...) in DeviceProviderLogins.swift, plus the renewal
@@ -21,7 +21,7 @@ internal static class DeviceAuthorization
     public static async Task<DeviceToken> RunAsync(
         IHttp http, ILoginUi ui, CancellationToken ct,
         string provider, string startUrl, string tokenUrl, string clientId, string? scopes, string deniedMessage,
-        IReadOnlyDictionary<string, string>? startFields = null, Uri? verificationPage = null)
+        IReadOnlyDictionary<string, string>? startFields = null, Uri? verificationPage = null, IEnumerable<string>? extraSites = null)
     {
         var fields = new Dictionary<string, string>(startFields ?? new Dictionary<string, string>()) { ["client_id"] = clientId };
         if (scopes != null) fields["scope"] = scopes;
@@ -39,11 +39,11 @@ internal static class DeviceAuthorization
             candidates.Add(new Uri(verificationPage + (verificationPage.Query.Length > 0 ? "&" : "?") + "user_code=" + Uri.EscapeDataString(userCode)));
         foreach (var raw in new[] { ParseKit.Str(json["verification_uri_complete"]), ParseKit.Str(json["verification_uri"]) })
             candidates.Add(raw != null && Uri.TryCreate(startUri, raw, out var resolved) ? resolved : null);
-        var verificationUrl = candidates.FirstOrDefault(u => u != null && u.Scheme == "https" && u.Host.Length > 0)
+        var verificationUrl = candidates.FirstOrDefault(u => VerificationUrl.IsTrusted(u, startUri, extraSites))
                               ?? throw LoginException.Invalid();
         await ui.ShowDeviceCodeAsync(userCode, verificationUrl).ConfigureAwait(false);
 
-        return await DeviceCodePoller.PollAsync(TimeSpan.FromSeconds(interval), TimeSpan.FromSeconds(expiresIn), async () =>
+        return await DeviceCodePoller.PollAsync(ServerTime.PollInterval(interval), ServerTime.DeviceLifetime(expiresIn), async () =>
         {
             var response = await PostFormAsync(http, tokenUrl, new Dictionary<string, string>
             {
@@ -83,7 +83,7 @@ internal static class DeviceAuthorization
         var access = ParseKit.Str(j?["access_token"]);
         if (string.IsNullOrEmpty(access)) throw ProviderException.Invalid();
         var expiresIn = ParseKit.Number(j?["expires_in"]);
-        return new OAuthGrant(access, ParseKit.Str(j?["refresh_token"]), expiresIn is { } s ? now.AddSeconds(s) : null);
+        return new OAuthGrant(access, ParseKit.Str(j?["refresh_token"]), expiresIn is { } s ? ServerTime.After(now, s) : null);
     }
 
     /// RFC 6749 sends `error` as a string; some providers send `error.code` or a top-level `code`.

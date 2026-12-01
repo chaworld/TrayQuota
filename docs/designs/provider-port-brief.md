@@ -2,8 +2,8 @@
 
 【背景】
 - 專案:OpenUsage for Windows,把 macOS Swift 版 robinebers/openusage 移植成 C# .NET 8。
-- 設計文件:`C:\Users\USER\openusage-windows\docs\designs\2026-11-29-openusage-windows.md`(先讀)。與設計文件衝突時停下回報,不自行偏離。
-- 上游原始碼(唯讀參考,只在主目錄有,worktree 裡沒有):`C:\Users\USER\openusage-windows\_upstream\`
+- 設計文件:`docs/designs/2026-11-29-openusage-windows.md`(先讀)。與設計文件衝突時停下回報,不自行偏離。
+- 上游原始碼(唯讀參考,只在主目錄有,worktree 裡沒有):repo 根目錄的 `_upstream/`(不納入版本控制)
   - provider:`_upstream\Sources\OpenUsage\Providers\<Name>\`、`Providers\AccountProviderRuntime*.swift`(各 provider 的 refreshX 與 descriptors 在 `AccountProviderRuntime+Descriptors.swift`)
   - 登入:`_upstream\Sources\OpenUsage\Services\BrowserProviderLogins.swift`、`DeviceProviderLogins.swift`、`OAuthLoginSupport.swift`、`Providers\Devin\DevinLogin.swift`
   - 行為文件:`_upstream\docs\providers.md`、`cli.md`(resource keys)、`refreshing.md`

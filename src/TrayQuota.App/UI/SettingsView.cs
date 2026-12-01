@@ -5,6 +5,7 @@ using System.Windows.Input;
 using TrayQuota.App.Platform;
 using TrayQuota.Core;
 using TrayQuota.Core.Dashboard;
+using TrayQuota.Core.Net;
 using TrayQuota.Core.Storage;
 
 namespace TrayQuota.App.UI;
@@ -82,7 +83,12 @@ public static class SettingsView
                 s.Children.Add(Ui.Card(cli));
                 s.Children.Add(Ui.Header("網路"));
                 var proxy = Ui.Input(v.Proxy, "socks5://127.0.0.1:1080 或 http://主機:埠號");
-                var apply = Ui.Button("套用", () => Set(x => x with { Proxy = proxy.Text.Trim() }));
+                var apply = Ui.Button("套用", () =>
+                {
+                    var (value, hadCredentials) = ProxySetting.Sanitize(proxy.Text);
+                    if (hadCredentials) proxy.Text = value;
+                    Set(x => x with { Proxy = value });
+                });
                 apply.Margin = new Thickness(6, 0, 0, 0);
                 s.Children.Add(Ui.Card(Ui.Stack(Ui.Secondary("Proxy 伺服器(留空 = 直接連線)"), Ui.Row(proxy, apply, new Thickness(0, 4, 0, 0)))));
                 s.Children.Add(Ui.Header("記錄檔"));

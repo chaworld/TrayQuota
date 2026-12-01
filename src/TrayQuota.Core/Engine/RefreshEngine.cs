@@ -325,7 +325,7 @@ public sealed class RefreshEngine
         while (!ct.IsCancellationRequested)
         {
             try { await RefreshAllAsync(false, ct).ConfigureAwait(false); }
-            catch (Exception e) when (e is not OperationCanceledException) { AppLog.Error($"refresh pass failed: {e.Message}"); }
+            catch (Exception e) when (e is not OperationCanceledException) { AppLog.Error($"refresh pass failed: {(e is ProviderException ? e.Message : e.GetType().Name)}"); }
             try { await Task.Delay(RefreshSetting.Interval, ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
         }
     }

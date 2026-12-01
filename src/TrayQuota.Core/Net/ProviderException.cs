@@ -51,11 +51,11 @@ public sealed class ProviderException : Exception
         var v = r.Header("retry-after");
         if (v == null) return null;
         if (double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s))
-            return TimeSpan.FromSeconds(Math.Max(0, s));
+            return TimeSpan.FromSeconds(ServerTime.Clamp(s, 0, ServerTime.MaxLifetimeSeconds));
         if (DateTimeOffset.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var d))
         {
             var wait = d - (now ?? DateTimeOffset.UtcNow);
-            return wait < TimeSpan.Zero ? TimeSpan.Zero : wait;
+            return TimeSpan.FromSeconds(ServerTime.Clamp(wait.TotalSeconds, 0, ServerTime.MaxLifetimeSeconds));
         }
         return null;
     }

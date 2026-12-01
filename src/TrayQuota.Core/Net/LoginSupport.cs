@@ -23,9 +23,59 @@ public sealed record PkcePair(string Verifier, string Challenge, string State)
 
 public static class BrowserLauncher
 {
-    /// Opens the URL in the default browser. Tests replace it.
+    /// Opens the URL in the default browser. Tests replace it. Only https is handed to the shell: some URLs come
+    /// from provider answers, and the shell would also run file:, ms-settings: or any registered protocol.
     public static Action<Uri> Open { get; set; } = url =>
-        Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
+    {
+        if (!IsSafe(url)) { AppLog.Warn($"refused to open a non-https link ({url.Scheme})"); return; }
+        Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true });
+    };
+
+    public static bool IsSafe(Uri url) => url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps && url.Host.Length > 0;
+}
+
+/// Lifetimes and intervals a server sends, bounded so a broken or hostile answer can't overflow
+/// DateTimeOffset/TimeSpan or keep a sign-in polling for days.
+public static class ServerTime
+{
+    public const double MaxLifetimeSeconds = 400 * 86400;
+
+    public static double Clamp(double seconds, double min, double max) =>
+        double.IsNaN(seconds) ? min : Math.Clamp(seconds, min, max);
+
+    public static DateTimeOffset After(DateTimeOffset now, double seconds) => now.AddSeconds(Clamp(seconds, 0, MaxLifetimeSeconds));
+
+    /// Device-flow poll interval: 1 s to 1 min.
+    public static TimeSpan PollInterval(double seconds) => TimeSpan.FromSeconds(Clamp(seconds, 1, 60));
+
+    /// Device-flow lifetime: up to 30 min.
+    public static TimeSpan DeviceLifetime(double seconds) => TimeSpan.FromSeconds(Clamp(seconds, 0, 1800));
+}
+
+/// A device flow's verification URL comes from the provider's answer; it must be https and on one of the
+/// provider's own sites, so a tampered answer can't send the user to a look-alike sign-in page.
+public static class VerificationUrl
+{
+    public static bool IsTrusted(Uri? url, Uri start, IEnumerable<string>? extraSites = null)
+    {
+        if (url == null || !BrowserLauncher.IsSafe(url)) return false;
+        var sites = new List<string> { Site(start.Host) };
+        if (extraSites != null) sites.AddRange(extraSites);
+        var site = Site(url.Host);
+        return sites.Any(s => string.Equals(s, site, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// Domains whose subdomains belong to different owners (each GHE.com tenant is its own site).
+    private static readonly string[] SharedSuffixes = ["ghe.com"];
+
+    /// The last two labels of a host (auth.x.ai → x.ai), or three under a shared suffix
+    /// (api.octocorp.ghe.com → octocorp.ghe.com).
+    public static string Site(string host)
+    {
+        var labels = host.TrimEnd('.').ToLowerInvariant().Split('.');
+        var take = labels.Length >= 3 && SharedSuffixes.Contains(string.Join('.', labels[^2..])) ? 3 : 2;
+        return labels.Length <= take ? string.Join('.', labels) : string.Join('.', labels[^take..]);
+    }
 }
 
 /// A one-shot HTTP listener on 127.0.0.1 that waits for an OAuth redirect and returns its query string.
@@ -66,7 +116,7 @@ public sealed class LoopbackServer : IDisposable
             catch when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
             // Path and parameter names only: the values hold the authorization code.
             AppLog.Info($"sign-in callback on port {Port}: {ctx.Request.Url?.AbsolutePath} [{string.Join(",", ctx.Request.QueryString.AllKeys)}]");
-            // http://localhost:port/ listens on every interface; only this machine may answer.
+            // HTTP.sys accepts the connection on every interface; anything not from this machine is dropped.
             if (ctx.Request.RemoteEndPoint is not { } remote || !IPAddress.IsLoopback(remote.Address))
             {
                 ctx.Response.Abort();
@@ -129,8 +179,8 @@ public static class DeviceCodePoller
         Func<TimeSpan, CancellationToken, Task>? sleep = null)
     {
         sleep ??= Task.Delay;
-        var deadline = DateTimeOffset.UtcNow + expiresIn;
-        var delay = interval < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : interval;
+        var deadline = DateTimeOffset.UtcNow + ServerTime.DeviceLifetime(expiresIn.TotalSeconds);
+        var delay = ServerTime.PollInterval(interval.TotalSeconds);
         ProviderException? networkError = null;
         while (DateTimeOffset.UtcNow < deadline)
         {
@@ -144,7 +194,7 @@ public static class DeviceCodePoller
             }
             switch (result.State)
             {
-                case DevicePollState.SlowDown: delay += TimeSpan.FromSeconds(5); break;
+                case DevicePollState.SlowDown: delay = ServerTime.PollInterval(delay.TotalSeconds + 5); break;
                 case DevicePollState.Complete: return result.Value!;
                 case DevicePollState.Failed: throw new LoginException(result.Message ?? "Sign-in failed.");
             }
@@ -163,7 +213,7 @@ public static class OAuthResponses
         var j = r.Json() as JsonObject ?? throw LoginException.Invalid();
         var access = (string?)j["access_token"] ?? throw LoginException.Invalid();
         var refresh = (string?)j["refresh_token"];
-        DateTimeOffset? exp = j["expires_in"] is JsonValue v && v.TryGetValue<double>(out var secs) ? now.AddSeconds(secs) : null;
+        DateTimeOffset? exp = j["expires_in"] is JsonValue v && v.TryGetValue<double>(out var secs) ? ServerTime.After(now, secs) : null;
         return new OAuthGrant(access, refresh, exp);
     }
 

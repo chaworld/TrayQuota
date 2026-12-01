@@ -211,9 +211,10 @@ public sealed class AddAccountView : ILoginUi
             IsBusy = false;
             var message = e is LoginException or ProviderException ? Zh.T(e.Message) : "登入失敗,請再試一次。";
             // Login and provider messages are our own fixed strings (status codes, OAuth error codes), never tokens.
+            // Anything else may quote a request or a response, so only its type is logged.
             AppLog.Error(e is LoginException or ProviderException
                 ? $"{_kind.Id()} sign-in failed: {e.Message}"
-                : $"{_kind.Id()} sign-in failed: {e.GetType().Name}: {e.Message}");
+                : $"{_kind.Id()} sign-in failed: {e.GetType().Name}");
             Show(() => Failed(message));
         }
     }

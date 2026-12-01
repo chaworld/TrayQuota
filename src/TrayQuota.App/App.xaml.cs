@@ -32,8 +32,11 @@ public partial class App : Application
         if (!demo) Platform.Autostart.MigrateLegacy();
         DispatcherUnhandledException += (_, ex) =>
         {
-            AppLog.Error($"unhandled: {ex.Exception.GetType().Name}: {ex.Exception.Message}");
-            ex.Handled = true;
+            // Type and the throwing method only: a message may quote a request or a response.
+            var where = ex.Exception.TargetSite is { } m ? $" in {m.DeclaringType?.Name}.{m.Name}" : "";
+            AppLog.Error($"unhandled: {ex.Exception.GetType().Name}{where}");
+            // A UI handler's failure is survivable; running out of memory or a corrupted process is not.
+            ex.Handled = ex.Exception is not (OutOfMemoryException or InsufficientExecutionStackException or AccessViolationException);
         };
         _host = new AppHost(demo);
         _host.Panel.StaysOpen = e.Args.Contains("--stay");

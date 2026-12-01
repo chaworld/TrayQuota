@@ -15,7 +15,8 @@ internal static class DeviceFlowFake
 
     public static FakeHttp Start(string startUrl, string tokenUrl, string tokenBody, int tokenStatus = 200) =>
         new FakeHttp()
-            .On(startUrl, 200, """{"device_code":"dev-1","user_code":"ABCD-1234","verification_uri":"https://example.com/device","expires_in":600,"interval":1}""")
+            // The verification page sits on the start URL's own site, as the login now requires.
+            .On(startUrl, 200, $$"""{"device_code":"dev-1","user_code":"ABCD-1234","verification_uri":"{{new Uri(startUrl).GetLeftPart(UriPartial.Authority)}}/device","expires_in":600,"interval":1}""")
             .On(tokenUrl, tokenStatus, tokenBody);
 
     public static string Form(HttpRequestSpec r) => Encoding.UTF8.GetString(r.Body!);
