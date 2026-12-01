@@ -1,8 +1,10 @@
 # Build from source
 
-Requires the .NET 8 SDK on Windows.
+Requires Git and the .NET 8 SDK on Windows.
 
 ```powershell
+git clone https://github.com/chaworld/TrayQuota.git
+cd TrayQuota
 dotnet build TrayQuota.sln -c Release
 dotnet test
 .\publish.ps1

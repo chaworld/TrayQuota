@@ -24,6 +24,8 @@
 執行檔沒有程式碼簽章,第一次開啟時 Windows SmartScreen 可能會擋下:點「其他資訊」→「仍要執行」。
 需要 Windows 10 或 11(x64),不必另外安裝 .NET。
 
+想自己從原始碼建置(`git clone` 後用 .NET 8 SDK 編譯),見 [docs/BUILD.md](docs/BUILD.md)。
+
 從舊版(OpenUsage for Windows)升級:先結束舊版,再開啟 TrayQuota,帳號與設定會自動從 `%APPDATA%\OpenUsage` 搬到新位置。
 
 ## 支援的服務
@@ -123,6 +125,8 @@ See how much of each AI plan you've used: session and weekly limits, credits, an
 
 The executable isn't code-signed, so SmartScreen may stop it the first time: click **More info → Run anyway**.
 Requires Windows 10 or 11 (x64). No .NET install needed.
+
+To build it yourself (`git clone`, then compile with the .NET 8 SDK), see [docs/BUILD.md](docs/BUILD.md).
 
 Upgrading from the earlier OpenUsage for Windows build: quit it first, then start TrayQuota. Accounts and settings move over from `%APPDATA%\OpenUsage` automatically.
 
